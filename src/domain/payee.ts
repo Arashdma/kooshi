@@ -61,6 +61,11 @@ export function recognise({ text, amount, bank }: Transaction): Recognised {
     const shop = /خرید/.test(text) && find(/(?:پایانه|ترمینال|پذیرنده)\D{0,12}(\d{6,15})(?!\d)/);
     if (shop) return payee('pos', 'کارت‌خوان', shop);
     // Only a card that is named as the other side; the user's own card is printed too.
+    if (/LOAN REPAYMENT|(قسط|اقساط|بازپرداخت).*(وام|تسهیلات)/i.test(text) && !isDeposit)
+      return tag('loan-repayment', 'قسط وام', 'instalments', 'قسط وام');
+    if (/پرداخت (تسهیلات|وام)/.test(text) && isDeposit)
+      return tag('loan', 'وام', 'transfer', 'وام');
+    if (/هزینه تمبر/.test(text)) return tag('fee', 'کارمزد بانک', 'fees', 'تمبر مالیاتی');
     if (isDeposit && /^نقدی/.test(text)) return { payee: { key: '', kind: CASH_DEPOSIT } };
     if (!isDeposit && person && /حواله|انتقال/.test(text))
       return { payee: { key: `to:${person}`, kind: 'حواله', person } };

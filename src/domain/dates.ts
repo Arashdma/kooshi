@@ -43,6 +43,8 @@ function dayNumber(date: string): number {
   return total + (month <= 6 ? (month - 1) * 31 : 186 + (month - 7) * 30);
 }
 
+export const daysBetween = (from: string, to: string) => dayNumber(to) - dayNumber(from);
+
 /** 0 is Saturday, 6 is Friday. */
 export function weekdayIndex(date: string): number {
   return (((dayNumber(date) - dayNumber(ANCHOR.date) + ANCHOR.weekday) % 7) + 7) % 7;

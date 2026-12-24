@@ -606,6 +606,68 @@ p {
   color: #8fd6b4;
 }
 
+.banks {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 22px;
+}
+.banks p {
+  margin: 18px 0 20px;
+  color: #cfccc5;
+}
+.banks ul {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+}
+.banks li {
+  display: grid;
+  justify-items: center;
+  padding: 24px 12px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+/* One colour at rest. The real colours come on hover, on white, which some logos are drawn for. */
+.banks img {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 20px;
+  opacity: 0.8;
+  filter: brightness(0) invert(1);
+  transition:
+    background 0.2s,
+    opacity 0.2s;
+}
+.banks .shaded {
+  filter: grayscale(1) brightness(1.5);
+}
+@media (hover: hover) {
+  .banks li:hover img {
+    background: #fff;
+    opacity: 1;
+    filter: none;
+  }
+}
+.banks b {
+  font-weight: 680;
+}
+.banks small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.banks .soon li {
+  background: none;
+  border: 1px solid var(--line);
+}
+.banks .note {
+  max-width: 44em;
+  color: var(--muted);
+  font-size: 15px;
+}
+
 .offline {
   display: grid;
   justify-items: center;
@@ -727,6 +789,9 @@ footer a {
   .cards ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .banks ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .guide ol > li:nth-child(n) {
     grid-column: auto;
   }
@@ -737,6 +802,17 @@ footer a {
 @media (max-width: 760px) {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .banks ul {
+    gap: 10px;
+  }
+  .banks li {
+    padding: 16px 6px 14px;
+  }
+  .banks img {
+    width: 58px;
+    height: 58px;
+    padding: 9px;
   }
   .app,
   .film {

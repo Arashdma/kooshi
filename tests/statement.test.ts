@@ -128,6 +128,20 @@ describe('the way each bank names its columns', () => {
     const { bank, ownerName, transactions } = parseCsv(csv, 'x.csv');
     expect([bank, ownerName, transactions[0].amount]).toEqual(['ملی', 'نمونه سارا', -1000]);
   });
+  test('Middle East Bank, with the date in the time column and labels after their values', () => {
+    const csv = `100000000000000001,شماره حساب,سارا نمونه,,نام صاحب حساب
+ریال,ارز حساب,1,شناسه مشتری,,مرجع
+موجودی,مبلغ تراکنش,زمان تراکنش,شرح تراکنش,ردیف
+"۸,۰۰۰","-۲,۰۰۰","09:05 دوشنبه، 12 اردیبهشت 1405",به شبا IR990120000000000000000009,1
+"۱۰,۰۰۰","+۱۰,۰۰۰","08:00 یکشنبه، 11 اردیبهشت 1405",واریز,2`;
+    const { bank, account, ownerName, transactions } = parseCsv(csv, 'x.csv');
+    // The account is the owner's, not the one the money went to.
+    expect([bank, account, ownerName]).toEqual(['خاورمیانه', '100000000000000001', 'سارا نمونه']);
+    expect(transactions.map((t) => [t.date, t.time, t.amount])).toEqual([
+      ['1405/02/12', '09:05', -2000],
+      ['1405/02/11', '08:00', 10_000],
+    ]);
+  });
   test('Bankino, whose Excel file has headings only', () => {
     const csv = `تاریخ,ساعت,مبلغ (ریال),موجودی (ریال),نوع تراکنش,عنوان,توضیحات
 ۱۴۰۵-۰۲-۱۰,۰۸:۰۰,900,900.0,واریز,متفرقه,واریز حقوق آبان

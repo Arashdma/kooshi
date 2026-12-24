@@ -214,6 +214,13 @@ describe('banks whose wording is not known in full', () => {
     expect(entry.payee.key).toBe('broker:نمونه');
     expect(suggestion(entry)).toMatchObject({ category: 'savings', name: 'کارگزاری نمونه' });
   });
+  test('a loan is not income, and paying it back is an instalment', () => {
+    const [loan, payment] = run([
+      at(300_000_000, 'پرداخت تسهیلات قرض الحسنه 1'),
+      at(-10_000_000, 'TO LOAN REPAYMENT:1'),
+    ]);
+    expect([category(loan), category(payment)]).toEqual(['transfer', 'instalments']);
+  });
   test('own cards and cash are not a share from friends', () => {
     const card = '5022290000000004';
     const deposit = at(400_000, `انتقال به کارت شماره کارت طرف مقابل : ${card}`);
@@ -245,6 +252,19 @@ describe('a salary that is moved to another own account', () => {
       'transfer',
       'transfer',
     ]);
+  });
+  test('the same tracking number joins them, even a day later', () => {
+    const on = (date: string, toman: number, bank: string, number: string) =>
+      transaction(date, toman, `پایا ${number}`, { bank });
+    const out = on('1405/02/12', -100_000_000, 'خاورمیانه', '140502120000000001');
+    const into = on('1405/02/13', 100_000_000, 'پاسارگاد', '140502120000000001');
+    const other = on('1405/02/13', 100_000_000, 'پاسارگاد', '140502120000000002');
+    expect(run([out, into]).map(category)).toEqual(['transfer', 'transfer']);
+    expect(run([out, other]).map(category)).toEqual([undefined, undefined]);
+  });
+  test('an own account is known by the end of its IBAN', () => {
+    const sent = transaction('1405/02/12', -5_000_000, 'به 990120000000000000000009');
+    expect(category(run([sent], { ownAccounts: ['0000000000009'] })[0])).toBe('transfer');
   });
   test('needs two banks and about the same time', () => {
     const later = at('11:00', 100_000_000, 'سامان');

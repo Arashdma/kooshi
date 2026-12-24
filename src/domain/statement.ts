@@ -14,7 +14,7 @@ export interface PositionedText {
 }
 export interface Statement {
   bank: string;
-  /** Account number (24 digits, without IR), if found. */
+  /** The IBAN without IR (24 digits), or the bank's own account number, if found. */
   account: string;
   ownerName: string;
   transactions: Transaction[];
@@ -67,7 +67,6 @@ const HEADERS: [Column, RegExp][] = [
 ];
 /** Columns whose text belongs together when a bank has several of them. */
 const WORDS: ReadonlySet<Column> = new Set(['description', 'note', 'party']);
-const HEADER_SNIFF_LENGTH = 900;
 
 function headerColumn(cell: string): Column | null {
   const text = normalize(cell);
@@ -79,9 +78,12 @@ function headerColumns(cells: string[]): (Column | null)[] {
   const columns = cells.map(headerColumn);
   const isAfter = cells.map((cell) => /مانده/.test(normalize(cell)));
   const hasAfter = columns.some((column, i) => column === 'balance' && isAfter[i]);
-  return columns.map((column, i) =>
-    column === 'balance' && hasAfter && !isAfter[i] ? null : column,
-  );
+  // Middle East Bank writes the date and the time in one column named after the time.
+  const hasDate = columns.includes('date') || columns.includes('gregorian');
+  return columns.map((column, i) => {
+    if (column === 'balance' && hasAfter && !isAfter[i]) return null;
+    return column === 'time' && !hasDate ? 'date' : column;
+  });
 }
 const hasRequiredColumns = (has: (c: Column) => boolean) =>
   (has('date') || has('gregorian')) &&
@@ -196,7 +198,7 @@ function readPages(pages: PositionedText[][], fileName: string, reach: number, r
     const header = findHeader(items, reach);
     if (header && !columns)
       preface = items
-        .filter((i) => i.y < header.top)
+        .filter((i) => i.y < header.bottom)
         .map((i) => i.text)
         .join(' ');
     if (header) columns = header.columns;
@@ -268,7 +270,7 @@ function stackLines(items: Placed[]): Placed[] {
   return cells;
 }
 const isDateHeading = (item: Placed) =>
-  ['date', 'gregorian'].includes(headerColumn(item.text) ?? '');
+  ['date', 'gregorian', 'time'].includes(headerColumn(item.text) ?? '');
 /** Cells are centred under their heading. */
 const nearestCentre: PageReader = (item, columns) =>
   nearest(columns, (c) => Math.abs(c.center - item.center));
@@ -287,7 +289,7 @@ const nearest = (columns: HeaderCell[], distance: (c: HeaderCell) => number) =>
 function columnOf(item: Placed, columns: HeaderCell[], read: PageReader): Column | null {
   const { column } = read(item, columns);
   // A short last line of a description can drift under a neighbouring number column.
-  const isNumberColumn = column === 'document' || column === 'reference' || column === 'cheque';
+  const isNumberColumn = ['row', 'document', 'reference', 'cheque'].includes(column ?? '');
   return isNumberColumn && columns.some((c) => c.column === 'description') && hasPersian(item.text)
     ? 'description'
     : column;
@@ -361,7 +363,10 @@ function findOwner(page: PositionedText[]): string {
   const items = page.map((i) => ({ ...i, text: normalize(i.text) }));
   const titled = items.find((i) => OWNER_TITLE.test(i.text));
   if (titled) return titled.text.replace(OWNER_TITLE, '');
-  const label = items.find((i) => /^نام (صاحب حساب|و نام خانوادگی)/.test(i.text));
+  const isLabel = /^نام (صاحب حساب|و نام خانوادگی) ?:? ?/;
+  const label = items.find((i) => isLabel.test(i.text));
+  const rest = label?.text.replace(isLabel, '');
+  if (rest) return rest;
   const [value] = items
     .filter((i) => label && Math.abs(i.y - label.y) < 4 && i.x < label.x)
     .sort((a, b) => b.x - a.x);
@@ -386,7 +391,7 @@ export const parseSheets = (sheets: Table[], fileName: string): Statement =>
 
 function parseTable(table: Table, fileName: string): Statement {
   const isHeader = (cells: string[]) => {
-    const found = new Set(cells.map(headerColumn));
+    const found = new Set(headerColumns(cells));
     return hasRequiredColumns((c) => found.has(c));
   };
   const headerIndex = table.findIndex(isHeader);
@@ -411,7 +416,7 @@ function parseTable(table: Table, fileName: string): Statement {
     textOf(table.slice(0, headerIndex + 1)),
     fileName,
     { ...NO_SUMMARY, ownerName: ownerAbove(above) },
-    textOf(above),
+    textOf(table.slice(0, headerIndex + 1)),
   );
 }
 
@@ -432,7 +437,9 @@ function ownerAbove(table: Table): string {
     for (const [i, cell] of cells.entries()) {
       const label = normalize(cell).match(/^نام (?:صاحب حساب|و نام خانوادگی|مشتری) ?:? ?(.*)$/);
       // Melli puts a joiner between all letters, which would read as spaces.
-      const next = cells.slice(i + 1).find((c) => c?.trim());
+      // Sheets that run from right to left can have the name before its label.
+      const next =
+        cells.slice(i + 1).find((c) => c?.trim()) ?? cells.slice(0, i).findLast((c) => c?.trim());
       const name = label && (label[1] || normalize(next?.replaceAll('\u200c', '')));
       if (name) return name.split(' ').slice(0, 2).join(' ');
     }
@@ -473,16 +480,12 @@ function buildStatement(
   fullText: string,
   fileName: string,
   summary: Summary,
-  /** The text above the table, where a bank may write its name. */
+  /** The text above the table, with its headings: where a bank gives itself away. */
   preface: string,
 ): Statement & { fits: number } {
   const rialPerUnit = /تومان/.test(fullText) && !/ریال/.test(fullText) ? 10 : 1;
-  const top = fullText.slice(0, HEADER_SNIFF_LENGTH);
-  const account =
-    top.match(/(?:^|\D)(\d{24})(?!\d)/)?.[1] ??
-    top.match(/IR ?((?:\d ?){24})(?!\d)/i)?.[1].replaceAll(' ', '') ??
-    '';
-  const bank = bankName(account, top, preface) || fileName;
+  const account = ownAccount(preface);
+  const bank = bankName(account, preface) || fileName;
   const drafts = rows.map(toDraft).filter((d) => d !== null);
   const fits = checkBalances(drafts);
   const transactions = drafts.map((draft) => toTransaction(draft, rialPerUnit, bank));
@@ -509,6 +512,17 @@ function buildStatement(
     totals,
     fits,
   };
+}
+
+/** Only from above the table: the rows are full of other people's account numbers. */
+function ownAccount(preface: string): string {
+  const iban =
+    preface.match(/(?:^|\D)(\d{24})(?!\d)/)?.[1] ??
+    preface.match(/IR ?((?:\d ?){24})(?!\d)/i)?.[1].replaceAll(' ', '');
+  const number =
+    preface.match(/شماره حساب ?:? ?(\d{13,20})(?!\d)/) ??
+    preface.match(/(?<!\d)(\d{13,20}) شماره حساب/);
+  return iban ?? number?.[1] ?? '';
 }
 
 /** A row that was read, in the units of the statement. */

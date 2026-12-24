@@ -30,20 +30,22 @@ const BANKS: Record<string, string> = {
 };
 const NAMES = Object.values(BANKS).sort((a, b) => b.length - a.length);
 
-/** Uses the account number when there is one, then the name above the table. Empty when unknown. */
-export function bankName(account: string, top: string, preface: string): string {
+/** `top` is the text above the table and its headings. Empty when the bank is unknown. */
+export function bankName(account: string, top: string): string {
   // Blu accounts live in Saman's 0611828 range.
   if (/^\d\d0560611828/.test(account) || /سپرده بلو|بلو بانک/.test(top)) return 'بلو';
   // Bankino is the digital branch of Middle East Bank. Its Excel file has headings only.
   if (/بانکینو|^تاریخ ساعت مبلغ \(ریال\) موجودی \(ریال\) نوع تراکنش عنوان توضیحات$/.test(top))
     return 'بانکینو';
-  if (account) return BANKS[account.slice(2, 5)] ?? '';
+  if (account.length === 24) return BANKS[account.slice(2, 5)] ?? '';
   // Some banks do not write their name, but their headings give them away.
   // Pasargad prints the balance before and after.
   if (['مبلغ مانده', 'مبلغ موجودی', 'شناسه سند'].every((heading) => top.includes(heading)))
     return 'پاسارگاد';
+  const middleEast = ['شناسه مشتری', 'ارز حساب', 'مرجع', 'زمان تراکنش', 'مبلغ تراکنش', 'موجودی'];
+  if (middleEast.every((heading) => top.includes(heading))) return 'خاورمیانه';
   const melli = ['زمان', 'شعبه', 'نوع', 'شماره پیگیری', 'شرح', 'توضیحات', 'مانده', 'کد ملی'];
   if (melli.every((heading) => top.includes(heading))) return 'ملی';
-  const named = preface.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
+  const named = top.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
   return named?.[1] ?? '';
 }

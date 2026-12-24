@@ -14,7 +14,7 @@ import type {
   Transaction,
   UnknownEntry,
 } from './types';
-import { addMonths, dayOf, monthOf, weekdayIndex } from './dates';
+import { addMonths, daysBetween, dayOf, monthOf, weekdayIndex } from './dates';
 import { formatNumber } from './text';
 import { CASH_DEPOSIT, payingCard, personKey, recognise, reversedDocument } from './payee';
 
@@ -23,6 +23,8 @@ const MILLION_TOMAN = 1e7;
 const NEXT_MONTH_FROM_DAY = 25;
 const UNUSUAL_FACTOR = 5;
 const SAME_TRANSFER_MINUTES = 10;
+/** Transfers between banks can wait for a holiday to end. */
+const SETTLEMENT_DAYS = 5;
 
 type Rules = Pick<
   AppState,
@@ -56,7 +58,7 @@ export function identify(state: Rules): Entry[] {
       answer = { category: override.category, name: override.name || rule?.name || '' };
     else if (reversed.has(transaction.documentNo))
       answer = { category: 'transfer', name: 'تراکنش ناموفق' };
-    else if (payee.code && state.ownAccounts.includes(payee.code))
+    else if (state.ownAccounts.some((own) => isSameAccount(payee.code, own)))
       answer = { category: 'transfer', name: 'بین حساب‌های خودم' };
     else if (rule && !unusual) answer = rule;
     else if (!rule) answer = label;
@@ -83,26 +85,33 @@ export function identify(state: Rules): Entry[] {
   );
 }
 
+/** An IBAN ends with the bank's own account number. */
+const isSameAccount = (code = '', own: string) => own.length >= 13 && code.endsWith(own);
+
 /**
- * Money that left one of the user's accounts and reached another within minutes. Counting it as income
- * would count a salary twice.
+ * Money that left one of the user's accounts and reached another. Counting it as income would count a
+ * salary twice. Both banks print the same tracking number, or the money arrives within minutes.
  */
 function ownTransfers(transactions: Transaction[]): Set<string> {
   const minutes = (t: Transaction) => Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3));
-  const byDayAndSize = Map.groupBy(
-    transactions.filter((t) => t.time && Math.abs(t.amount) >= MILLION_TOMAN),
-    (t) => `${t.date}|${Math.abs(t.amount)}`,
+  const numbers = (t: Transaction): string[] => t.text.match(/\d{15,}/g) ?? [];
+  const isSame = (sent: Transaction, received: Transaction) => {
+    if (sent.bank === received.bank) return false;
+    if (sent.date === received.date && sent.time && received.time)
+      if (Math.abs(minutes(sent) - minutes(received)) <= SAME_TRANSFER_MINUTES) return true;
+    return (
+      Math.abs(daysBetween(sent.date, received.date)) <= SETTLEMENT_DAYS &&
+      numbers(sent).some((n) => numbers(received).includes(n))
+    );
+  };
+  const bySize = Map.groupBy(
+    transactions.filter((t) => Math.abs(t.amount) >= MILLION_TOMAN),
+    (t) => Math.abs(t.amount),
   );
   const found = new Set<string>();
-  for (const group of byDayAndSize.values())
+  for (const group of bySize.values())
     for (const sent of group.filter((t) => t.amount < 0)) {
-      const received = group.find(
-        (t) =>
-          t.amount > 0 &&
-          t.bank !== sent.bank &&
-          !found.has(t.id) &&
-          Math.abs(minutes(t) - minutes(sent)) <= SAME_TRANSFER_MINUTES,
-      );
+      const received = group.find((t) => t.amount > 0 && !found.has(t.id) && isSame(sent, t));
       if (received) found.add(sent.id).add(received.id);
     }
   return found;
