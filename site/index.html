@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>کوشی | پولم کوش؟</title>
+    <meta
+      name="description"
+      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. رایگان، متن‌باز و کاملاً آفلاین، برای مک."
+    />
+    <meta name="theme-color" content="#0f0f0e" />
+    <meta property="og:title" content="کوشی | پولم کوش؟" />
+    <meta
+      property="og:description"
+      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. آفلاین و رایگان، برای مک."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kooshi.pages.dev/" />
+    <meta property="og:image" content="https://kooshi.pages.dev/img/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="img/icon.png" />
+    <link
+      rel="preload"
+      href="fonts/estedad-arabic-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="#top"><span class="kooshi" data-eyes></span>کوشی</a>
+      <nav>
+        <a href="#install">نصب</a>
+        <a href="#guide">راهنما</a>
+        <a href="#faq">سؤال‌ها</a>
+        <a href="#contact">تماس</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <h1>پولم کوش؟</h1>
+        <div class="kooshi" id="hero-face" data-mood="happy"></div>
+        <p class="lead">صورت‌حساب بانکت رو بده به کوشی، بشین نگاه کن پولت کجا رفته.</p>
+        <a
+          class="button"
+          data-feed
+          href="https://github.com/Arashdma/kooshi/releases/latest/download/Kooshi.zip"
+          >دانلود برای مک</a
+        >
+        <p class="small">رایگان، متن‌باز، کاملاً آفلاین</p>
+      </section>
+
+      <!-- The promo video goes here: replace the image with <video src="video.mp4" poster="img/report.png" controls playsinline></video>. -->
+      <figure class="window reveal" id="media">
+        <img
+          src="img/report.png"
+          width="1920"
+          height="1200"
+          alt="صفحه‌ی گزارش کوشی: خرج ماه، دسته‌به‌دسته، با نمودار"
+        />
+      </figure>
+
+      <section class="story" id="story" aria-label="داستان کوشی">
+        <p>
+          <span>حقوق میاد.</span> <span>ده روز بعد، نیست.</span> <span>کی برد؟</span>
+          <span>خودت.</span> <span>ولی یادت نیست.</span>
+          <span class="hot">کوشی یادشه.</span>
+        </p>
+        <p class="after">
+          نه بودجه‌بندی داره، نه نصیحت، نه «این ماه کمتر قهوه بخور». فقط می‌گه کجا رفت.
+        </p>
+      </section>
+
+      <section class="tour" id="install" data-tour>
+        <div class="stage">
+          <h2>نصبش کن</h2>
+          <ol>
+            <li>
+              <div class="text">
+                <h3>دانلودش کن</h3>
+                <p>یه فایل کوچیکه به اسم <bdi>Kooshi.zip</bdi>. روش دوبار کلیک کن تا باز بشه.</p>
+              </div>
+              <div class="figure">
+                <div class="zip">
+                  <i></i><b>Kooshi.zip</b><span class="load"><i></i></span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>بندازش توی <bdi>Applications</bdi></h3>
+                <p>همون‌جا که بقیه‌ی برنامه‌هات هستن. بعد بازش کن.</p>
+              </div>
+              <div class="figure">
+                <div class="drag">
+                  <img src="img/icon.png" width="150" height="150" alt="" />
+                  <svg viewBox="0 0 150 124" width="170" aria-hidden="true">
+                    <path
+                      d="M8 20a12 12 0 0 1 12-12h34l16 16h60a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12H20a12 12 0 0 1-12-12Z"
+                      fill="#2c2b28"
+                    />
+                    <path
+                      d="M75 48 57 92M75 48l18 44M62 78h26"
+                      fill="none"
+                      stroke="#a09c93"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>مک غر می‌زنه، محلش نذار</h3>
+                <p>
+                  کوشی هنوز امضای اپل نداره. هشدار رو ببند، برو
+                  <bdi>System Settings</bdi>، بخش <bdi>Privacy &amp; Security</bdi>، و پایین صفحه
+                  بزن <bdi>Open Anyway</bdi>. فقط همین یه بار.
+                </p>
+              </div>
+              <div class="figure">
+                <div class="settings" dir="ltr" aria-hidden="true">
+                  <b>Privacy &amp; Security</b>
+                  <p>“Kooshi” was blocked to protect your Mac.</p>
+                  <span>Open Anyway</span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>تموم شد!</h3>
+                <p>کوشی بیداره و گشنه‌ست.</p>
+              </div>
+              <div class="figure"><div class="kooshi big" data-mood="happy"></div></div>
+            </li>
+          </ol>
+          <div class="dots" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="tour wide" id="guide" data-tour>
+        <div class="stage">
+          <h2>راهنمای پنج دقیقه‌ای</h2>
+          <ol>
+            <li>
+              <div class="text">
+                <h3>جوابش رو بده</h3>
+                <p>
+                  شش تا سؤال می‌پرسه و جواب‌ها رو می‌خوره. بعداً باهاشون بهتر حدس می‌زنه. امتحان کن!
+                </p>
+              </div>
+              <div class="figure">
+                <div class="play" id="play">
+                  <p class="say" aria-live="polite">شب کجا می‌خوابی؟</p>
+                  <div class="kooshi"></div>
+                  <div class="answers"></div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>بهش غذا بده</h3>
+                <p>PDF صورت‌حساب رو از بانکت بگیر و بنداز توی پنجره. سامان و بلو رو خوب بلده.</p>
+              </div>
+              <div class="figure">
+                <div class="drop">
+                  <div class="kooshi big" data-mood="open"></div>
+                  <b class="pdf">PDF</b>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>بگو این چی بود</h3>
+                <p>یه بار که بگی این کارت‌خوان نونواییه، دیگه یادشه. ماه بعد خیلی کمتر می‌پرسه.</p>
+              </div>
+              <div class="figure window">
+                <img
+                  loading="lazy"
+                  src="img/identify.png"
+                  width="1920"
+                  height="1200"
+                  alt="کوشی می‌پرسه این خرج چی بود"
+                />
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>ببین از کجا اومد</h3>
+                <p>
+                  دُنگ رفیقت درآمد نیست، قرض هم نیست. کوشی فرقشون رو می‌فهمه و آخرش می‌گه چقدر موند.
+                </p>
+              </div>
+              <div class="figure window">
+                <img
+                  loading="lazy"
+                  src="img/income.png"
+                  width="1920"
+                  height="1200"
+                  alt="صفحه‌ی درآمد کوشی"
+                />
+              </div>
+            </li>
+            <li>
+              <div class="text">
+                <h3>همه‌چی جلوی چشمته</h3>
+                <p>
+                  <b class="red">قرمز</b> رفته، <b class="green">سبز</b> اومده، خاکستری فقط جابه‌جا
+                  شده.
+                </p>
+              </div>
+              <div class="figure window">
+                <img
+                  loading="lazy"
+                  src="img/transactions.png"
+                  width="1920"
+                  height="1200"
+                  alt="فهرست تراکنش‌ها"
+                />
+              </div>
+            </li>
+          </ol>
+          <div class="dots" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="offline reveal">
+        <svg
+          viewBox="0 0 24 24"
+          width="64"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M12 20h.01M8.5 16.429a5 5 0 0 1 7 0M5 12.859a10 10 0 0 1 5.17-2.69M19 12.859a10 10 0 0 0-2.007-1.523M2 8.82a15 15 0 0 1 4.177-2.643M22 8.82a15 15 0 0 0-11.288-3.764M2 2l20 20"
+          />
+        </svg>
+        <h2>هیچی از مکت بیرون نمی‌ره.</h2>
+        <p>
+          کوشی اصلاً راهی به اینترنت نداره. نه حساب کاربری، نه سرور، نه آمارگیری. وای‌فای رو خاموش کن
+          و امتحان کن.
+          <a href="https://github.com/Arashdma/kooshi/blob/main/SECURITY.md">چطور قفلش کردیم؟</a>
+        </p>
+      </section>
+
+      <section class="faq" id="faq">
+        <h2>سؤال‌هایی که همه می‌پرسن</h2>
+        <details>
+          <summary>کدوم بانک‌ها رو می‌خونه؟</summary>
+          <p>
+            PDF سامان و بلو رو خوب بلده. CSV با ستون‌های معمول هم معمولاً از هر بانکی می‌خونه. بانکت
+            نیست؟ بهمون بگو، ولی صورت‌حساب واقعی نفرست.
+          </p>
+        </details>
+        <details>
+          <summary>واقعاً رایگانه؟</summary>
+          <p>
+            آره. کدش هم بازه و هر کسی می‌تونه ببینه
+            <a href="https://github.com/Arashdma/kooshi">توش چه خبره</a>.
+          </p>
+        </details>
+        <details>
+          <summary>یه صورت‌حساب رو دو بار دادم. خرجم دو برابر شد؟</summary>
+          <p>نه، تکراری‌ها رو می‌شناسه و کنار می‌ذاره.</p>
+        </details>
+        <details>
+          <summary>اشتباه گفتم این چی بود. حالا چی؟</summary>
+          <p>همون لحظه «برگردان» رو بزن. بعداً هم از «تراکنش‌ها» عوضش کن.</p>
+        </details>
+        <details>
+          <summary>حقوقم ۲۸اُم اومده. چرا رفته توی ماه بعد؟</summary>
+          <p>
+            چون خرج ماه بعده دیگه! اگه نمی‌خوای، از تنظیمات سؤال‌ها رو دوباره جواب بده و بگو «اول
+            ماه».
+          </p>
+        </details>
+        <details>
+          <summary>مکم رو عوض کنم چی می‌شه؟</summary>
+          <p>
+            از تنظیمات یه نسخه‌ی پشتیبان با پسوند <bdi>.kooshi</bdi> ذخیره کن و روی مک جدید روش
+            دوبار کلیک کن. رمز نداره، پس برای کسی نفرستش.
+          </p>
+        </details>
+        <details>
+          <summary>نسخه‌ی ویندوز یا موبایل داره؟</summary>
+          <p>فعلاً نه. مک با macOS 14.4 یا بالاتر لازمه، چه تراشه‌ی اپل، چه اینتل.</p>
+        </details>
+      </section>
+
+      <section class="contact" id="contact">
+        <div class="kooshi" id="last-face"></div>
+        <h2>حرفی داری؟</h2>
+        <p>ایراد دیدی یا ایده داری، بگو.</p>
+        <div class="row">
+          <a class="button plain" href="https://t.me/arashdma">پیام در تلگرام</a>
+          <a class="button plain" href="mailto:arashdma@gmail.com?subject=Kooshi">ایمیل بزن</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        ساخته‌شده توسط <a href="https://arashdma.github.io/Arashdma-Portfolio/">آرش دامن‌افشان</a>
+      </p>
+      <p>
+        با کمک <a href="https://vibefarsi.ir/">وایب‌فارسی</a> و
+        <a href="https://farsifyui.ir/">فارسیفای</a>، با فونت
+        <a href="https://fonts.google.com/specimen/Estedad">استعداد</a>
+      </p>
+      <p><a href="https://github.com/Arashdma/kooshi">گیت‌هاب</a></p>
+    </footer>
+  </body>
+</html>

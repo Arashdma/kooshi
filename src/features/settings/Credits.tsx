@@ -7,7 +7,7 @@ import { LINKS } from './links';
 
 const THANKS = [
   {
-    what: 'با الهام از',
+    what: 'با کمک',
     links: [
       { name: 'وایب‌فارسی', url: LINKS.vibefarsi },
       { name: 'فارسیفای', url: LINKS.farsify },

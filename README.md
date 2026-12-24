@@ -135,7 +135,7 @@
 
 ایراد دیدی یا ایده داری؟ [تلگرام](https://t.me/arashdma) یا [ایمیل](mailto:arashdma@gmail.com). فقط لطفاً صورت‌حساب واقعی‌ات رو هیچ‌جا نذار.
 
-ساخته‌ی [آرش دامن‌افشان](https://arashdma.github.io/Arashdma-Portfolio/)، با الهام از [وایب‌فارسی](https://vibefarsi.ir) و [فارسیفای](https://farsifyui.ir).
+ساخته‌ی [آرش دامن‌افشان](https://arashdma.github.io/Arashdma-Portfolio/)، با کمک [وایب‌فارسی](https://vibefarsi.ir) و [فارسیفای](https://farsifyui.ir).
 
 </div>
 
@@ -166,6 +166,7 @@ src/platform/   Files and storage.
 src/features/   One folder per screen.
 src/components/ Shared UI, and Kooshi.
 macos/          The Mac shell, in Swift.
+site/           The landing page: plain HTML, CSS and one script, no build step.
 ```
 
 Adding a bank: columns are found by their Persian headings, so many statements already work. If yours does not, add its headings to `HEADERS` in `src/domain/statement.ts`, its descriptions to `src/domain/payee.ts`, and a test with invented data. Never commit or attach a real statement.
