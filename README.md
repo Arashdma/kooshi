@@ -80,7 +80,7 @@ The build inlines the whole page into one HTML file. The shell loads it in a `WK
 
 ### Staying offline
 
-A WebKit rule list blocks every network request, the page's Content Security Policy forbids them again, and the Swift code has no networking. [SECURITY.md](SECURITY.md) has the details and how to check them.
+A WebKit rule list blocks every network request, the page's Content Security Policy forbids them again, and the Swift code has no networking. [SECURITY.md](docs/SECURITY.md) has the details and how to check them.
 
 ## Adding a bank
 

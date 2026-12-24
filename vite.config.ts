@@ -51,7 +51,7 @@ function landingPage(): Plugin {
       /\/platform\/(storage|read-file)$/.exec(id) && own(`${id.split('/').at(-1)}.ts`),
     transformIndexHtml: {
       order: 'pre',
-      handler: (html) => html.replace('src/main', 'src/site/main'),
+      handler: (html) => html.replace('/main', '/site/main'),
     },
     generateBundle: {
       order: 'post',
@@ -68,15 +68,17 @@ function landingPage(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
+  root: 'src',
   define: { __VERSION__: JSON.stringify(process.env.npm_package_version) },
-  test: { include: ['tests/**/*.test.ts'] },
+  test: { root: '.', include: ['tests/**/*.test.ts'] },
   ...(mode === 'site'
     ? {
         base: './',
         plugins: [landingPage(), react(), tailwind()],
         build: {
           target: 'safari17.4',
-          outDir: 'site/demo',
+          outDir: '../site/demo',
+          emptyOutDir: true,
           assetsInlineLimit: 0,
           modulePreload: false,
           rolldownOptions: {
@@ -92,6 +94,8 @@ export default defineConfig(({ mode }) => ({
         plugins: [react(), tailwind(), viteSingleFile(), contentSecurityPolicy()],
         build: {
           target: 'safari17.4',
+          outDir: '../dist',
+          emptyOutDir: true,
           assetsInlineLimit: Infinity,
           chunkSizeWarningLimit: Infinity,
         },

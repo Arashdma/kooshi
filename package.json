@@ -10,7 +10,7 @@
     "site": "tsc --noEmit && vite build --mode site",
     "test": "vitest run",
     "test:offline": "mkdir -p build && swiftc macos/tests/main.swift macos/OfflineWebView.swift -o build/offline-test && build/offline-test",
-    "format": "prettier --write ."
+    "format": "prettier --write . '!site/fonts' '!site/demo'"
   },
   "dependencies": {
     "@fontsource-variable/estedad": "^5.3.1",
@@ -34,5 +34,9 @@
     "vitest": "^5.1.2"
   },
   "description": "Reads your Persian bank statements and shows where the money went. Offline, on your Mac.",
-  "license": "MIT"
+  "license": "MIT",
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100
+  }
 }
