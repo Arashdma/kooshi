@@ -28,11 +28,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      <div role="status" className="fixed bottom-5 left-5 z-40">
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center"
+      >
         {toast && (
           <div
             key={toast.id}
-            className="flex animate-rise items-center gap-4 rounded-2xl bg-ink py-2 ps-5 pe-2 text-canvas shadow-overlay"
+            className="pointer-events-auto flex animate-rise items-center gap-4 rounded-2xl bg-ink py-2 ps-5 pe-2 text-canvas shadow-overlay"
           >
             <span>{toast.message}</span>
             {toast.onUndo && (

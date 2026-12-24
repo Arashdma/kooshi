@@ -8,8 +8,10 @@ import { addMonths, formatMonth, monthName } from '../../domain/dates';
 import { monthReport, type CategoryTotal, type Place } from '../../domain/report';
 import { formatMoney, formatNumber } from '../../domain/text';
 import type { CategoryId } from '../../domain/types';
+import { BarRow } from './BarRow';
 import { DailyBars } from './DailyBars';
 import { Donut, type Slice } from './Donut';
+import { Total } from './Total';
 
 const OTHER = 'other';
 /** Slices thinner than this are hard to see and to click, so they join «بقیه». */
@@ -52,20 +54,15 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
   const places = shown
     .flatMap((c) => c.places.map((p) => ({ ...p, category: c.category })))
     .sort((a, b) => b.amount - a.amount);
-  const [amount, ...unit] = formatMoney(report.spent).split(' ');
 
   return (
     <>
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-muted">خرج {monthName(month)}</p>
-          <p className="text-[60px] leading-tight font-bold">
-            {amount} <span className="text-xl font-normal text-muted">{unit.join(' ')}</span>
-          </p>
+        <Total label={`خرج ${monthName(month)}`} amount={report.spent}>
           {report.change !== null && (
             <Change value={report.change} previous={monthName(addMonths(month, -1))} />
           )}
-        </div>
+        </Total>
         {picker}
       </header>
 
@@ -88,15 +85,16 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
           <section className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
             <ul className="-mx-3">
               {spent.map((c) => (
-                <CategoryRow
+                <BarRow
                   key={c.category}
-                  total={c}
+                  {...CATEGORY_STYLE[c.category]}
+                  amount={c.amount}
                   name={categoryName(c.category, state)}
                   share={c.amount / report.spent}
                   scale={c.amount / spent[0].amount}
                   isSelected={selected === c.category}
                   isFaded={selection !== null && !isInSelection(c)}
-                  onSelect={() => setSelected(selected === c.category ? null : c.category)}
+                  onClick={() => setSelected(selected === c.category ? null : c.category)}
                 />
               ))}
             </ul>
@@ -117,7 +115,6 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
             </div>
           </section>
           <DailyBars key={month} month={month} daily={report.daily} />
-          <MoneyInOut income={report.income} saved={report.saved} />
         </div>
       )}
     </>
@@ -132,57 +129,6 @@ function Change({ value, previous }: { value: number; previous: string }) {
         ? `مثل ${previous}`
         : `${formatNumber(percent)}٪ ${value > 0 ? 'بیشتر' : 'کمتر'} از ${previous}`}
     </p>
-  );
-}
-
-interface CategoryRowProps {
-  total: CategoryTotal;
-  name: string;
-  share: number;
-  scale: number;
-  isSelected: boolean;
-  /** Another category is selected. */
-  isFaded: boolean;
-  onSelect: () => void;
-}
-function CategoryRow({
-  total,
-  name,
-  share,
-  scale,
-  isSelected,
-  isFaded,
-  onSelect,
-}: CategoryRowProps) {
-  const { icon: Icon, color } = CATEGORY_STYLE[total.category];
-  return (
-    <li>
-      <button
-        type="button"
-        aria-pressed={isSelected}
-        onClick={onSelect}
-        className={`flex w-full items-center gap-4 rounded-xl px-3 py-2 text-start transition ${isSelected ? 'bg-hover' : 'hover:bg-hover/60'} ${isFaded ? 'opacity-45' : ''}`}
-      >
-        <Icon className="size-5 shrink-0" style={{ color }} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate font-medium">{name}</span>
-            <span className="shrink-0 font-medium">{formatMoney(total.amount)}</span>
-          </span>
-          <span className="mt-1.5 flex items-center gap-3">
-            <span className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-              <span
-                className="block h-full rounded-full"
-                style={{ width: `${Math.max(1, scale * 100)}%`, background: color }}
-              />
-            </span>
-            <span className="w-8 text-end text-xs text-muted">
-              {share >= 0.005 && `${formatNumber(share * 100, 0)}٪`}
-            </span>
-          </span>
-        </span>
-      </button>
-    </li>
   );
 }
 
@@ -231,23 +177,5 @@ function Places({ places, isFiltered, searchAll, onSearch }: PlacesProps) {
         </Button>
       )}
     </div>
-  );
-}
-
-function MoneyInOut({ income, saved }: { income: number; saved: number }) {
-  const items = [
-    ['اومد', income],
-    ['رفت تو پس‌انداز', saved],
-  ].filter((item): item is [string, number] => Number(item[1]) > 0);
-  if (!items.length) return null;
-  return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-2 px-2">
-      {items.map(([label, amount]) => (
-        <div key={label} className="flex items-baseline gap-2">
-          <dt className="text-muted">{label}</dt>
-          <dd className="font-semibold">{formatMoney(amount)}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

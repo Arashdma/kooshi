@@ -5,6 +5,7 @@ import { demoState } from '../domain/demo';
 import { identify, rememberAnswers } from '../domain/identify';
 import { emptyState } from '../domain/state';
 import type { AppState, Entry, Month } from '../domain/types';
+import { IncomePage } from '../features/income/IncomePage';
 import { IdentifyPage } from '../features/identify/IdentifyPage';
 import { Onboarding } from '../features/onboarding/Onboarding';
 import { ReportPage } from '../features/report/ReportPage';
@@ -37,6 +38,7 @@ export function App() {
   const [view, setView] = useState<View>('report');
   const [chosenMonth, setChosenMonth] = useState<Month | null>(null);
   const [query, setQuery] = useState('');
+  const [depositsFirst, setDepositsFirst] = useState(false);
   const [notices, setNotices] = useState<Notice[]>(damaged ? [DAMAGED] : []);
   const [isReading, setIsReading] = useState(false);
   const [isAskingAgain, setIsAskingAgain] = useState(false);
@@ -51,6 +53,7 @@ export function App() {
   const show = (next: View, search = '') => {
     setView(next);
     setQuery(search);
+    setDepositsFirst(false);
     scrollTo(0, 0);
   };
   const addFiles = async (files: File[]) => {
@@ -151,8 +154,20 @@ export function App() {
               onSearch={(search) => show('transactions', search)}
             />
           )}
+          {view === 'income' && (
+            <IncomePage
+              {...page}
+              picker={picker}
+              onIdentify={() => {
+                show('identify');
+                setDepositsFirst(true);
+              }}
+              onSearch={(search) => show('transactions', search)}
+            />
+          )}
           {view === 'identify' && (
             <IdentifyPage
+              depositsFirst={depositsFirst}
               {...page}
               picker={picker}
               onMonth={setChosenMonth}

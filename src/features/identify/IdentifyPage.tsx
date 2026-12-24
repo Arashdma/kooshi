@@ -47,8 +47,19 @@ interface Props extends PageProps {
   picker: ReactNode;
   onMonth: (month: Month) => void;
   onReport: () => void;
+  /** Opened from the income page, so ask about deposits before payments. */
+  depositsFirst: boolean;
 }
-export function IdentifyPage({ state, entries, month, update, picker, onMonth, onReport }: Props) {
+export function IdentifyPage({
+  state,
+  entries,
+  month,
+  update,
+  picker,
+  onMonth,
+  onReport,
+  depositsFirst,
+}: Props) {
   const [postponed, setPostponed] = useState<string[]>([]);
   const [mood, setMood] = useState<Mood>('idle');
   useEffect(() => {
@@ -60,10 +71,11 @@ export function IdentifyPage({ state, entries, month, update, picker, onMonth, o
   const unknown = entries.filter((e): e is UnknownEntry => !e.known);
   const queue = unknown
     .filter((e) => e.month === month)
-    // Payments first, then deposits, so the kind of question does not keep changing.
+    // Payments and deposits are kept apart, so the kind of question does not keep changing.
     .sort(
       (a, b) =>
-        Number(a.amount > 0) - Number(b.amount > 0) || Math.abs(b.amount) - Math.abs(a.amount),
+        (Number(a.amount > 0) - Number(b.amount > 0)) * (depositsFirst ? -1 : 1) ||
+        Math.abs(b.amount) - Math.abs(a.amount),
     );
   const deposits = queue.filter((e) => e.amount > 0).length;
   const current = queue.find((e) => !postponed.includes(e.id)) ?? queue[0];

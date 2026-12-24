@@ -62,6 +62,37 @@ export function monthReport(entries: Entry[], month: Month): MonthReport {
   };
 }
 
+export interface IncomeReport {
+  total: number;
+  /** Who paid, biggest first. */
+  sources: Place[];
+  /** Shares and refunds: already taken off spending. */
+  returned: number;
+  /** From the user's own accounts, or borrowed. Counts as nothing. */
+  moved: number;
+  /** Money in that has not been identified yet. */
+  unknown: number;
+}
+
+/** Only real income is in the total. Everything else that came in is listed apart. */
+export function incomeReport(entries: Entry[], month: Month): IncomeReport {
+  const total = (list: Entry[]) => list.reduce((sum, e) => sum + e.amount, 0);
+  const inMonth = entries.filter((e) => e.month === month);
+  const deposits = inMonth.filter((e) => e.amount > 0);
+  const known = deposits.filter((e) => e.known);
+  // Includes negative rows, such as a salary that was partly taken back.
+  const income = inMonth.filter((e): e is KnownEntry => e.known && e.category === 'income');
+  return {
+    total: total(income),
+    sources: places(income)
+      .map((p) => ({ ...p, amount: -p.amount }))
+      .filter((p) => p.amount > 0),
+    returned: total(known.filter((e) => isSpending(e.category))),
+    moved: total(known.filter((e) => e.category === 'transfer' && e.payee.key !== 'tag:reversal')),
+    unknown: total(deposits.filter((e) => !e.known)),
+  };
+}
+
 function places(list: KnownEntry[]): Place[] {
   return [...Map.groupBy(list, (e) => e.name)]
     .map(([name, group]) => ({

@@ -2,6 +2,7 @@ import {
   ChartPie,
   CircleQuestionMark,
   FilePlus2,
+  HandCoins,
   List,
   Settings,
   type LucideIcon,
@@ -10,9 +11,10 @@ import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
 import { formatNumber } from '../domain/text';
 
-export type View = 'report' | 'identify' | 'transactions' | 'settings';
+export type View = 'report' | 'income' | 'identify' | 'transactions' | 'settings';
 const VIEWS: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'report', label: 'پولم کجا رفت؟', icon: ChartPie },
+  { id: 'income', label: 'از کجا اومد؟', icon: HandCoins },
   { id: 'identify', label: 'این چی بود؟', icon: CircleQuestionMark },
   { id: 'transactions', label: 'تراکنش‌ها', icon: List },
   { id: 'settings', label: 'تنظیمات', icon: Settings },
