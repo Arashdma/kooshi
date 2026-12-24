@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
-import { CATEGORY_ICONS } from '../../components/category-icons';
+import { CATEGORY_STYLE, OTHER_COLOR } from '../../components/category-style';
 import { Kooshi } from '../../components/Kooshi';
 import { categoryName } from '../../domain/categories';
 import { addMonths, formatMonth, monthName } from '../../domain/dates';
@@ -14,10 +14,6 @@ import { Donut, type Slice } from './Donut';
 const OTHER = 'other';
 /** Slices thinner than this are hard to see and to click, so they join «بقیه». */
 const MIN_SLICE = 0.03;
-/** From the biggest category down. Each bar has the colour of its slice. */
-const SHADES = ['var(--amber)', '#f5f3ee', '#cfccc5', '#aeaba4', '#908d86', '#77746e', '#615f5a'];
-const OTHER_SHADE = '#4a4844';
-
 /** Smaller unknown amounts are not worth interrupting for. */
 const WORTH_ASKING = 1e6;
 
@@ -31,24 +27,23 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
   const [selected, setSelected] = useState<string | null>(null);
 
   const spent = report.categories.filter((c) => c.amount > 0);
-  const inOther = (c: CategoryTotal) =>
-    c.amount / report.spent < MIN_SLICE || spent.indexOf(c) >= SHADES.length;
-  const shade = (c: CategoryTotal) => (inOther(c) ? OTHER_SHADE : SHADES[spent.indexOf(c)]);
+  const inOther = (c: CategoryTotal) => c.amount / report.spent < MIN_SLICE;
   const isInSelection = (c: CategoryTotal) =>
     c.category === selected || (selected === OTHER && inOther(c));
   const selection = spent.some(isInSelection) ? spent.filter(isInSelection) : null;
   const shown = selection ?? spent;
   const total = (list: CategoryTotal[]) => list.reduce((sum, c) => sum + c.amount, 0);
-  const slices: Slice[] = spent
-    .filter((c) => !inOther(c))
+  // A fixed order keeps similar colours apart whatever the amounts are.
+  const slices: Slice[] = (Object.keys(CATEGORY_STYLE) as CategoryId[])
+    .flatMap((id) => spent.filter((c) => c.category === id && !inOther(c)))
     .map((c) => ({
       id: c.category,
       label: categoryName(c.category, state),
       amount: c.amount,
-      color: shade(c),
+      color: CATEGORY_STYLE[c.category].color,
     }));
   const other = total(spent.filter(inOther));
-  if (other > 0) slices.push({ id: OTHER, label: 'بقیه', amount: other, color: OTHER_SHADE });
+  if (other > 0) slices.push({ id: OTHER, label: 'بقیه', amount: other, color: OTHER_COLOR });
   const title = !selection
     ? 'کل خرج'
     : selected === OTHER
@@ -99,7 +94,6 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
                   name={categoryName(c.category, state)}
                   share={c.amount / report.spent}
                   scale={c.amount / spent[0].amount}
-                  color={shade(c)}
                   isSelected={selected === c.category}
                   isFaded={selection !== null && !isInSelection(c)}
                   onSelect={() => setSelected(selected === c.category ? null : c.category)}
@@ -146,7 +140,6 @@ interface CategoryRowProps {
   name: string;
   share: number;
   scale: number;
-  color: string;
   isSelected: boolean;
   /** Another category is selected. */
   isFaded: boolean;
@@ -157,12 +150,11 @@ function CategoryRow({
   name,
   share,
   scale,
-  color,
   isSelected,
   isFaded,
   onSelect,
 }: CategoryRowProps) {
-  const Icon = CATEGORY_ICONS[total.category];
+  const { icon: Icon, color } = CATEGORY_STYLE[total.category];
   return (
     <li>
       <button
@@ -171,14 +163,14 @@ function CategoryRow({
         onClick={onSelect}
         className={`flex w-full items-center gap-4 rounded-xl px-3 py-2 text-start transition ${isSelected ? 'bg-hover' : 'hover:bg-hover/60'} ${isFaded ? 'opacity-45' : ''}`}
       >
-        <Icon className="size-5 shrink-0 text-muted" />
+        <Icon className="size-5 shrink-0" style={{ color }} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
             <span className="truncate font-medium">{name}</span>
             <span className="shrink-0 font-medium">{formatMoney(total.amount)}</span>
           </span>
           <span className="mt-1.5 flex items-center gap-3">
-            <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-line">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-line">
               <span
                 className="block h-full rounded-full"
                 style={{ width: `${Math.max(1, scale * 100)}%`, background: color }}

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
-import { CATEGORY_ICONS } from '../../components/category-icons';
+import { CATEGORY_STYLE } from '../../components/category-style';
 import { Checkbox } from '../../components/Checkbox';
 import { Field } from '../../components/Field';
 import { Kooshi, type Mood } from '../../components/Kooshi';
@@ -175,7 +175,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
   }, []);
 
   const chip = (id: CategoryId) => {
-    const Icon = CATEGORY_ICONS[id];
+    const { icon: Icon, color } = CATEGORY_STYLE[id];
     const isChosen = category === id;
     return (
       <button
@@ -190,7 +190,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         }}
         className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors ${isChosen ? 'border-ink bg-ink font-bold text-canvas' : 'border-line hover:bg-hover'}`}
       >
-        <Icon className="size-[19px] shrink-0" />
+        <Icon className="size-[19px] shrink-0" style={{ color }} />
         <span className="min-w-0 flex-1 truncate">{categoryName(id, state)}</span>
       </button>
     );

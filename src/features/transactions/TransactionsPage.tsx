@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
-import { CATEGORY_ICONS } from '../../components/category-icons';
+import { CATEGORY_STYLE } from '../../components/category-style';
 import { categoryName } from '../../domain/categories';
 import { formatDay } from '../../domain/dates';
 import { formatMoney, formatNumber, normalize, toPersianDigits } from '../../domain/text';
@@ -91,7 +91,9 @@ function searchText(entry: Entry, state: AppState): string {
 
 function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: () => void }) {
   const { payee, amount } = entry;
-  const Icon = entry.known ? CATEGORY_ICONS[entry.category] : CircleQuestionMark;
+  const { icon: Icon, color } = entry.known
+    ? CATEGORY_STYLE[entry.category]
+    : { icon: CircleQuestionMark, color: 'var(--amber)' };
   const category = entry.known ? categoryName(entry.category, state) : '';
   const title = entry.known ? entry.name || category : 'نشناختم';
   const about = entry.known
@@ -105,7 +107,7 @@ function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: 
       onClick={onOpen}
       className="flex w-full items-center gap-3.5 px-5 py-2.5 text-start transition-colors hover:bg-hover/60"
     >
-      <Icon className={`size-5 shrink-0 ${entry.known ? 'text-muted' : 'text-amber'}`} />
+      <Icon className="size-5 shrink-0" style={{ color }} />
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${entry.known ? '' : 'text-attention'}`}>
           {title}

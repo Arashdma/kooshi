@@ -11,7 +11,7 @@
   --hover: #262624;
   --line: #ffffff17;
   --line-strong: #ffffff33;
-  /* The only colour. Use it for the one thing to look at. */
+  /* For the one thing to look at. Other colours only tell categories apart. */
   --amber: #ffb92e;
   --positive: #8fd6b4;
   --attention: #ffb92e;
