@@ -4,6 +4,8 @@ export type Mood = 'idle' | 'open' | 'chew' | 'wow' | 'happy';
 
 /** Sizes in SVG units. `upper` and `lower` are how far the lips and lids are from their centre line. */
 interface Face {
+  /** Close to the eyes, but clear of them in every mood. */
+  mouthY: number;
   mouthWidth: number;
   mouthUpper: number;
   mouthLower: number;
@@ -12,14 +14,53 @@ interface Face {
   pupil: number;
 }
 const EYE = { y: 64, left: 88, right: 212, radius: 57 };
-const MOUTH_Y = 190;
 const FACES: Record<Mood, Face> = {
   // At rest there is no mouth at all: just two eyes looking for the money.
-  idle: { mouthWidth: 0, mouthUpper: 0, mouthLower: 0, eyeUpper: 57, eyeLower: 57, pupil: 26 },
-  open: { mouthWidth: 84, mouthUpper: 48, mouthLower: 52, eyeUpper: 60, eyeLower: 60, pupil: 23 },
-  chew: { mouthWidth: 36, mouthUpper: 9, mouthLower: 11, eyeUpper: 46, eyeLower: 40, pupil: 26 },
-  wow: { mouthWidth: 19, mouthUpper: 20, mouthLower: 22, eyeUpper: 61, eyeLower: 61, pupil: 18 },
-  happy: { mouthWidth: 60, mouthUpper: -6, mouthLower: 42, eyeUpper: 57, eyeLower: 26, pupil: 26 },
+  idle: {
+    mouthY: 146,
+    mouthWidth: 0,
+    mouthUpper: 0,
+    mouthLower: 0,
+    eyeUpper: 57,
+    eyeLower: 57,
+    pupil: 26,
+  },
+  open: {
+    mouthY: 180,
+    mouthWidth: 84,
+    mouthUpper: 48,
+    mouthLower: 52,
+    eyeUpper: 60,
+    eyeLower: 60,
+    pupil: 23,
+  },
+  chew: {
+    mouthY: 140,
+    mouthWidth: 36,
+    mouthUpper: 9,
+    mouthLower: 11,
+    eyeUpper: 46,
+    eyeLower: 40,
+    pupil: 26,
+  },
+  wow: {
+    mouthY: 156,
+    mouthWidth: 19,
+    mouthUpper: 20,
+    mouthLower: 22,
+    eyeUpper: 61,
+    eyeLower: 61,
+    pupil: 18,
+  },
+  happy: {
+    mouthY: 122,
+    mouthWidth: 60,
+    mouthUpper: -6,
+    mouthLower: 42,
+    eyeUpper: 57,
+    eyeLower: 26,
+    pupil: 26,
+  },
 };
 const FACE_KEYS = Object.keys(FACES.idle) as (keyof Face)[];
 /** How hard the eyes jump when the mood changes. */
@@ -40,7 +81,7 @@ function lens(x: number, y: number, width: number, upper: number, lower: number,
   });
   return `M${points.join('L')}Z`;
 }
-const mouthPath = (f: Face) => lens(150, MOUTH_Y, f.mouthWidth, f.mouthUpper, f.mouthLower, 0.85);
+const mouthPath = (f: Face) => lens(150, f.mouthY, f.mouthWidth, f.mouthUpper, f.mouthLower, 0.85);
 const eyePath = (x: number, f: Face) => lens(x, EYE.y, EYE.radius, f.eyeUpper, f.eyeLower);
 
 interface Props {
