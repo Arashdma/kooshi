@@ -1,12 +1,15 @@
 import AppKit
 
-/// Settings links to a few fixed pages and one email address. They open in the user's browser or mail
-/// app, never inside this one, and nothing is added to them, so no data can leave this way.
+/// Settings and the Help menu link to a few fixed pages and one email address. They open in the user's
+/// browser or mail app, never inside this one, and nothing is added to them, so no data can leave this
+/// way.
 enum ExternalLink {
+    static let email = "mailto:arashdma@gmail.com?subject=Kooshi"
+    static let telegram = "https://t.me/arashdma"
+    static let guide = "https://github.com/Arashdma/kooshi#readme"
+    static let releases = "https://github.com/Arashdma/kooshi/releases/latest"
     static let allowed: Set<String> = [
-        "mailto:arashdma@gmail.com?subject=Kooshi",
-        "https://t.me/arashdma",
-        "https://github.com/Arashdma/kooshi/releases/latest",
+        email, telegram, guide, releases,
         "https://vibefarsi.ir/",
         "https://farsifyui.ir/",
         "https://fonts.google.com/specimen/Estedad",

@@ -95,6 +95,14 @@ export function Credits() {
           className="underline decoration-line-strong underline-offset-4 hover:text-ink"
         >
           تازه‌ترش اومده؟
+        </a>{' '}
+        <a
+          href={LINKS.guide}
+          target="_blank"
+          rel="noreferrer"
+          className="ms-3 underline decoration-line-strong underline-offset-4 hover:text-ink"
+        >
+          راهنما
         </a>
       </p>
     </section>

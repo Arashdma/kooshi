@@ -25,7 +25,7 @@ done
 # One app for Apple silicon and Intel, from the oldest macOS in Info.plist.
 minimum=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' macos/Info.plist)
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos$minimum" macos/{main,AppDelegate,ExternalLink,OfflineWebView,StateStore}.swift -o "build/Kooshi-$arch"
+  swiftc -O -target "$arch-apple-macos$minimum" macos/{main,AppDelegate,ExternalLink,MainMenu,OfflineWebView,StateStore}.swift -o "build/Kooshi-$arch"
 done
 lipo -create build/Kooshi-arm64 build/Kooshi-x86_64 -output "$contents/MacOS/Kooshi"
 # The app's icon, and the icon of its backup files.

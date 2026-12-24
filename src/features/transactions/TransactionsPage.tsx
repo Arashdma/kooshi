@@ -14,10 +14,21 @@ interface Props extends PageProps {
   picker: ReactNode;
   query: string;
   onQuery: (query: string) => void;
+  isAddingCash: boolean;
+  onAddingCash: (isOpen: boolean) => void;
 }
-export function TransactionsPage({ state, entries, month, update, picker, query, onQuery }: Props) {
+export function TransactionsPage({
+  state,
+  entries,
+  month,
+  update,
+  picker,
+  query,
+  onQuery,
+  isAddingCash,
+  onAddingCash,
+}: Props) {
   const [editing, setEditing] = useState<Entry | null>(null);
-  const [isAddingCash, setIsAddingCash] = useState(false);
   const wanted = normalize(query);
   const visible = entries.filter(
     (e) => e.month === month && (!wanted || searchText(e, state).includes(wanted)),
@@ -42,7 +53,7 @@ export function TransactionsPage({ state, entries, month, update, picker, query,
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
-        <Button variant="outline" onClick={() => setIsAddingCash(true)}>
+        <Button variant="outline" onClick={() => onAddingCash(true)}>
           <Plus />
           خرج نقدی
         </Button>
@@ -76,7 +87,7 @@ export function TransactionsPage({ state, entries, month, update, picker, query,
           state={state}
           month={month}
           update={update}
-          onClose={() => setIsAddingCash(false)}
+          onClose={() => onAddingCash(false)}
         />
       )}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
@@ -13,9 +14,10 @@ import { Onboarding } from '../features/onboarding/Onboarding';
 import { ReportPage } from '../features/report/ReportPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
-import { exportBackup } from '../platform/storage';
+import { exportBackup, reportToMenu } from '../platform/storage';
 import { FileDrop } from './FileDrop';
 import { importFiles, isBackup, type Notice } from './import-files';
+import type { MenuCommand } from './menu-commands';
 import { MonthPicker } from './MonthPicker';
 import { Notices } from './Notices';
 import { Sidebar, type View } from './Sidebar';
@@ -41,6 +43,7 @@ export function App() {
   const [chosenMonth, setChosenMonth] = useState<Month | null>(null);
   const [query, setQuery] = useState('');
   const [depositsFirst, setDepositsFirst] = useState(false);
+  const [isAddingCash, setIsAddingCash] = useState(false);
   const [notices, setNotices] = useState<Notice[]>(damaged ? [DAMAGED] : []);
   const [isReading, setIsReading] = useState(false);
   const [isAskingAgain, setIsAskingAgain] = useState(false);
@@ -58,6 +61,7 @@ export function App() {
     setView(next);
     setQuery(search);
     setDepositsFirst(false);
+    setIsAddingCash(false);
     scrollTo(0, 0);
   };
   /** A backup replaces everything, so ask first when there is something to lose. */
@@ -82,12 +86,42 @@ export function App() {
   const openBackup = useEffectEvent((name: string, content: string) =>
     addFiles([new File([content], name)]),
   );
+  const hasReport = month !== undefined && !isAskingAgain;
+  const runCommand = useEffectEvent((command: MenuCommand) => {
+    if (document.querySelector('dialog[open]')) return;
+    if (command === 'addStatement' || command === 'restore') return pickFile();
+    if (!hasReport) return;
+    switch (command) {
+      case 'addCash':
+        show('transactions');
+        setIsAddingCash(true);
+        break;
+      case 'find':
+        flushSync(() => show('transactions'));
+        document.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+        break;
+      case 'backup':
+        exportBackup(state);
+        break;
+      case 'previousMonth':
+      case 'nextMonth': {
+        const next = months[months.indexOf(month) + (command === 'nextMonth' ? 1 : -1)];
+        if (next) setChosenMonth(next);
+        break;
+      }
+      default:
+        show(command);
+    }
+  });
   useEffect(() => {
     window.openKooshiFile = (name, content) => openBackup(name, content);
+    window.runKooshiCommand = (command) => runCommand(command);
     return () => {
       delete window.openKooshiFile;
+      delete window.runKooshiCommand;
     };
   }, []);
+  useEffect(() => void reportToMenu(hasReport), [hasReport]);
   const files = (
     <>
       <FileDrop onFiles={addFiles} />
@@ -235,7 +269,14 @@ export function App() {
             />
           )}
           {view === 'transactions' && (
-            <TransactionsPage {...page} picker={picker} query={query} onQuery={setQuery} />
+            <TransactionsPage
+              {...page}
+              picker={picker}
+              query={query}
+              onQuery={setQuery}
+              isAddingCash={isAddingCash}
+              onAddingCash={setIsAddingCash}
+            />
           )}
         </div>
       </main>

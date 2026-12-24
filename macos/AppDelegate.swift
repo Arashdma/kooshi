@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store: StateStore
     private(set) var window: NSWindow!
     private(set) var webView: WKWebView!
+    /// Whether the page shows a report, so the menu has something to act on.
+    private var hasData = false
     /// Backups opened from Finder before the page was ready.
     private var pendingBackups: [URL] = []
 
@@ -24,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         store.prepare()
         makeWindow()
-        NSApp.mainMenu = makeMenu()
+        NSApp.mainMenu = MainMenu.make(target: self)
         Task {
             do {
                 webView = try await OfflineWebView.make()
@@ -75,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        window.title = "کوشی"
+        window.title = "Kooshi"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 560, height: 560)
@@ -131,44 +133,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Menu
 
-    @objc private func addStatement() {
-        webView?.evaluateJavaScript("document.querySelector('input[type=file]').click()")
+    @objc func runPageCommand(_ item: NSMenuItem) {
+        guard let command = item.representedObject as? PageCommand else { return }
+        window.makeKeyAndOrderFront(nil)
+        webView?.evaluateJavaScript("window.runKooshiCommand?.('\(command.rawValue)')")
     }
 
-    private func makeMenu() -> NSMenu {
-        let bar = NSMenu()
-        func add(_ title: String, _ items: [NSMenuItem]) {
-            let menu = NSMenu(title: title)
-            items.forEach(menu.addItem)
-            let item = NSMenuItem()
-            item.submenu = menu
-            bar.addItem(item)
-        }
-        func item(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem {
-            NSMenuItem(title: title, action: action, keyEquivalent: key)
-        }
-        let open = item("صورت‌حساب جدید…", #selector(addStatement), "o")
-        open.target = self
+    @objc func openLink(_ item: NSMenuItem) {
+        ExternalLink.open((item.representedObject as? String).flatMap(URL.init(string:)))
+    }
 
-        add("کوشی", [
-            item("درباره‌ی کوشی", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
-            .separator(),
-            item("پنهان کردن", #selector(NSApplication.hide(_:)), "h"),
-            item("خروج", #selector(NSApplication.terminate(_:)), "q"),
+    @objc func showAbout() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        let credits = NSAttributedString(
+            string: "Where did my money go?\nMade by Arash Daman Afshan",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
+                .paragraphStyle: style,
+            ])
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "Kooshi", .applicationVersion: version, .version: "", .credits: credits,
         ])
-        add("فایل", [open, item("بستن پنجره", #selector(NSWindow.performClose(_:)), "w")])
-        add("ویرایش", [
-            item("واگرد", Selector(("undo:")), "z"),
-            item("بریدن", #selector(NSText.cut(_:)), "x"),
-            item("کپی", #selector(NSText.copy(_:)), "c"),
-            item("چسباندن", #selector(NSText.paste(_:)), "v"),
-            item("انتخاب همه", #selector(NSText.selectAll(_:)), "a"),
-        ])
-        add("پنجره", [
-            item("کوچک کردن", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("تمام‌صفحه", #selector(NSWindow.toggleFullScreen(_:)), "f"),
-        ])
-        return bar
+        NSApp.activate()
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard let command = item.representedObject as? PageCommand else { return true }
+        return webView != nil && (hasData || command.worksWithoutData)
     }
 }
 
@@ -190,6 +185,9 @@ extension AppDelegate: WKScriptMessageHandler {
             do { try store.save(data) } catch { showAlert("داده ذخیره نشد", error.localizedDescription) }
         case "export":
             export(data, name: body["name"] as? String ?? "backup.kooshi")
+        case "menu":
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            hasData = object?["hasData"] as? Bool ?? false
         default: break
         }
     }

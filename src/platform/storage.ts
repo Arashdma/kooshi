@@ -1,12 +1,15 @@
 /** Saves the state on this Mac. Inside the Mac app that is a file; in a browser it is localStorage. */
+import type { MenuCommand } from '../app/menu-commands';
 import type { AppState } from '../domain/types';
 import { emptyState, parseState } from '../domain/state';
 
 interface NativeBridge {
-  postMessage(message: { type: 'save' | 'export'; data: string; name?: string }): void;
+  postMessage(message: { type: 'save' | 'export' | 'menu'; data: string; name?: string }): void;
 }
 declare global {
   interface Window {
+    /** Set by the page. The Mac app calls it when a menu item is chosen. */
+    runKooshiCommand?: (command: MenuCommand) => void;
     /** Set by the page. The Mac app calls it when a backup is opened from Finder. */
     openKooshiFile?: (name: string, content: string) => void;
     webkit?: { messageHandlers?: { koosh?: NativeBridge } };
@@ -29,6 +32,10 @@ export function loadState(): { state: AppState; damaged: boolean } {
     return { state: emptyState(), damaged: true };
   }
 }
+
+/** Lets the Mac app grey out menu items that have nothing to act on. */
+export const reportToMenu = (hasData: boolean) =>
+  bridge?.postMessage({ type: 'menu', data: JSON.stringify({ hasData }) });
 
 export function saveState(state: AppState): void {
   const data = JSON.stringify(state);
