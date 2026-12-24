@@ -217,6 +217,36 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
         panel.allowedContentTypes = [
             .pdf, .commaSeparatedText, .tabSeparatedText, .plainText, .json, Self.backupType,
         ]
-        panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
+        let answer = FileAnswer { [weak self] urls in
+            completionHandler(urls?.isEmpty == false ? urls : nil)
+            guard urls == nil else { return }
+            self?.showAlert("پنجره‌ی انتخاب فایل باز نشد", "کوشی رو ببند و دوباره باز کن.")
+        }
+        panel.beginSheetModal(for: window) { answer.send($0 == .OK ? panel.urls : []) }
+    }
+}
+
+/// Answers WebKit exactly once. WebKit ends the app when it gets no answer, and macOS can drop a file
+/// panel without a word, for example when the app was replaced by a newer copy while it was open.
+private final class FileAnswer: @unchecked Sendable {
+    private var reply: (@MainActor ([URL]?) -> Void)?
+
+    /// `reply` gets the chosen files, none when the user cancelled, or nil when the panel failed.
+    init(reply: @escaping @MainActor ([URL]?) -> Void) {
+        self.reply = reply
+    }
+
+    @MainActor func send(_ urls: [URL]) {
+        reply?(urls)
+        reply = nil
+    }
+
+    deinit {
+        guard let reply else { return }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { reply(nil) }
+        } else {
+            DispatchQueue.main.async { reply(nil) }
+        }
     }
 }
