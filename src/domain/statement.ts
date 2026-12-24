@@ -53,7 +53,7 @@ const HEADERS: [Column, RegExp][] = [
   ['gregorian', /^تاریخ.*میلادی/],
   ['date', /^تاریخ|^(transaction )?date/i],
   ['type', /^(نوع|ماهیت)|^بد ?\/ ?بس|^type/i],
-  ['document', /^(شماره )?(سند|پیگیری|سریال)|^شماره فیش/],
+  ['document', /^(شماره )?(سند|پیگیری|سریال)|^شماره فیش|^شناسه (سند|تراکنش)/],
   ['cheque', /شماره (برگه|چک)/],
   ['reference', /^شناسه|^شماره (مرجع|ارجاع)|^کد (پیگیری|رهگیری|مرجع|ارجاع)/],
   ['party', /واریز ?کننده|ذی ?نفع|^(نام )?(طرف|گیرنده|فرستنده)/],
@@ -73,6 +73,15 @@ function headerColumn(cell: string): Column | null {
   const text = normalize(cell);
   if (!text || text.length > 32 || /:$|^جمع/.test(text)) return null;
   return HEADERS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+/** The columns of one heading row. «موجودی» next to «مانده» is the balance before the transaction. */
+function headerColumns(cells: string[]): (Column | null)[] {
+  const columns = cells.map(headerColumn);
+  const isAfter = cells.map((cell) => /مانده/.test(normalize(cell)));
+  const hasAfter = columns.some((column, i) => column === 'balance' && isAfter[i]);
+  return columns.map((column, i) =>
+    column === 'balance' && hasAfter && !isAfter[i] ? null : column,
+  );
 }
 const hasRequiredColumns = (has: (c: Column) => boolean) =>
   (has('date') || has('gregorian')) &&
@@ -219,7 +228,9 @@ function findHeader(items: Placed[], reach: number) {
     const line = items.filter(
       (i) => Math.abs(i.y - anchor.y) < reach && !/\d/.test(normalize(i.text)),
     );
-    const columns = stackLines(line).map((cell) => ({ ...cell, column: headerColumn(cell.text) }));
+    const cells = stackLines(line);
+    const names = headerColumns(cells.map((cell) => cell.text));
+    const columns = cells.map((cell, i) => ({ ...cell, column: names[i] }));
     const seen = new Set<Column>();
     for (const cell of columns) {
       if (!cell.column) continue;
@@ -283,7 +294,12 @@ function columnOf(item: Placed, columns: HeaderCell[], read: PageReader): Column
 }
 
 function readRows(items: Placed[], columns: HeaderCell[], read: PageReader): Cells[] {
-  const cells = items.map((item) => ({ ...item, column: columnOf(item, columns, read) }));
+  // Two text columns side by side are read one after the other, not line by line across both.
+  const cells = items.map((item) => ({
+    ...item,
+    column: columnOf(item, columns, read),
+    heading: columns.filter((c) => c.column && WORDS.has(c.column)).indexOf(read(item, columns)),
+  }));
   const numbered = cells.filter((c) => c.column === 'row' && /^\d+$/.test(normalize(c.text)));
   const dated = cells.filter(
     (c) => (c.column === 'date' || c.column === 'gregorian') && readDate(normalize(c.text)),
@@ -309,7 +325,8 @@ function readRows(items: Placed[], columns: HeaderCell[], read: PageReader): Cel
   }
   return rows.map((row) => {
     const result: Cells = {};
-    row.cells.sort((a, b) => a.y - b.y || b.x - a.x); // top to bottom, right to left
+    // By text column, then top to bottom, then right to left.
+    row.cells.sort((a, b) => a.heading - b.heading || a.y - b.y || b.x - a.x);
     for (const { column, text } of row.cells)
       if (column) result[column] = result[column] ? `${result[column]} ${text}` : text;
     return result;
@@ -332,7 +349,7 @@ function readSummary(page: PositionedText[]): Summary {
     return value ? Math.abs(parseNumber(value.text.match(/[\d,]+/)?.[0]) ?? 0) : null;
   };
   const title = /^(جناب آقای|سرکار خانم) /;
-  const label = items.find((i) => i.text.startsWith('نام صاحب حساب'));
+  const label = items.find((i) => /^نام (صاحب حساب|و نام خانوادگی)/.test(i.text));
   const owner = items.find((i) => title.test(i.text)) ?? (label && valuesFor(label)[0]);
   // Banks break long names across lines, so the first two words are the reliable part.
   const ownerName = (owner?.text ?? '').replace(title, '').split(' ').slice(0, 2).join(' ');
@@ -365,14 +382,18 @@ function parseTable(table: Table, fileName: string): Statement {
   const textOf = (rows: Table) => normalize(rows.flat().join(' '));
   if (headerIndex < 0) return buildStatement([], '', fileName, NO_SUMMARY, '');
 
-  const header = table[headerIndex].map(headerColumn);
+  const header = headerColumns(table[headerIndex]);
   const isTotal = (cells: string[]) => cells.some((c) => /^(جمع|مجموع|کل )/.test(normalize(c)));
-  const rows = table
-    .slice(headerIndex + 1)
-    .filter((cells) => cells.some((c) => c?.trim()) && !isHeader(cells))
-    .map((cells) => ({ cells, row: toCells(cells, header) }))
-    .filter(({ cells, row }) => row.date || row.gregorian || !isTotal(cells))
-    .map(({ row }) => row);
+  const rows: Cells[] = [];
+  let isPastTotals = false;
+  for (const cells of table.slice(headerIndex + 1)) {
+    if (!cells.some((c) => c?.trim()) || isHeader(cells)) continue;
+    const row = toCells(cells, header);
+    // Totals and statistics under the table are not transactions that we failed to read.
+    if (readDate(normalize(row.date ?? row.gregorian))) isPastTotals = false;
+    else isPastTotals ||= isTotal(cells);
+    if (!isPastTotals) rows.push(row);
+  }
   return buildStatement(
     rows,
     textOf(table.slice(0, headerIndex + 1)),
@@ -489,7 +510,9 @@ function toDraft(cells: Cells): Draft | null {
   const when = normalize(cells.date ?? cells.gregorian).replace(/(?<=\d[/-]) (?=\d)/g, '');
   const date = readDate(when);
   if (!date) return null;
-  const words = [cells.description || cells.type, cells.note].filter(Boolean).join(' ');
+  const [title, note] = [normalize(cells.description || cells.type), normalize(cells.note)];
+  // Some banks repeat the title at the start of the details.
+  const words = note.startsWith(title) ? note : `${title} ${note}`;
   const party = normalize(cells.party);
   const text = normalize(
     party && !normalize(words).includes(party) ? `${words} بنام: ${party}` : words,

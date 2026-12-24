@@ -106,6 +106,31 @@ describe('the way each bank names its columns', () => {
     expect(
       amounts('ردیف;تاریخ;نوع;مبلغ;شرح\n1;1405/09/01;واریز;500;الف\n2;1405/09/01;برداشت;200;ب'),
     ).toEqual([500, -200]));
+  test('Pasargad, with the balance before and after, and statistics at the end', () => {
+    const csv = `مبلغ موجودی,,مبلغ مانده,,مبلغ برداشت,مبلغ واریز,شرح,زمان,تاریخ,شناسه سند,ردیف
+"900",,"400",,"500",0,"سند خرید کالا، در کسب و کار ""کارگزاری نمونه""",12:00:01,1405/02/20,71,1
+"100",,"900",,0,"800",واریز پایا توسط نمونه سارا رضا,11:00:02,1405/02/10,70,2
+معدل موجودی,,حداکثر مبلغ مانده,,مجموع مبلغ تراکنش,,,,,,
+"500",,"900",,"1,300",,,,,,`;
+    const { bank, transactions, skippedRows, totals } = parseCsv(csv, 'x.csv');
+    expect([bank, skippedRows]).toEqual(['پاسارگاد', 0]);
+    expect(totals).not.toBe('mismatch');
+    expect(transactions.map((t) => [t.amount, t.balance, t.documentNo])).toEqual([
+      [-500, 400, '71'],
+      [800, 900, '70'],
+    ]);
+  });
+  test('Bankino, whose Excel file has headings only', () => {
+    const csv = `تاریخ,ساعت,مبلغ (ریال),موجودی (ریال),نوع تراکنش,عنوان,توضیحات
+۱۴۰۵-۰۲-۱۰,۰۸:۰۰,900,900.0,واریز,متفرقه,واریز حقوق آبان
+۱۴۰۵-۰۲-۲۰,۰۹:۰۰,200.0,700,برداشت,کارمزد,کارمزد حواله پل 1`;
+    const { bank, transactions, totals } = parseCsv(csv, 'x.csv');
+    expect([bank, totals]).toEqual(['بانکینو', 'not-printed']);
+    expect(transactions.map((t) => [t.amount, t.text])).toEqual([
+      [900, 'متفرقه واریز حقوق آبان'],
+      [-200, 'کارمزد حواله پل 1'],
+    ]);
+  });
   test('without any sign, the balance tells', () =>
     expect(
       amounts('تاریخ,شرح,مبلغ,مانده\n14050901,الف,500,500\n14050902,ب,200,300\n14050903,پ,50,350'),

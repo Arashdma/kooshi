@@ -34,7 +34,13 @@ const NAMES = Object.values(BANKS).sort((a, b) => b.length - a.length);
 export function bankName(account: string, top: string, preface: string): string {
   // Blu accounts live in Saman's 0611828 range.
   if (/^\d\d0560611828/.test(account) || /سپرده بلو|بلو بانک/.test(top)) return 'بلو';
+  // Bankino is the digital branch of Middle East Bank. Its Excel file has headings only.
+  if (/بانکینو|^تاریخ ساعت مبلغ \(ریال\) موجودی \(ریال\) نوع تراکنش عنوان توضیحات$/.test(top))
+    return 'بانکینو';
   if (account) return BANKS[account.slice(2, 5)] ?? '';
+  // Pasargad does not write its name, but nobody else prints the balance before and after.
+  if (['مبلغ مانده', 'مبلغ موجودی', 'شناسه سند'].every((heading) => top.includes(heading)))
+    return 'پاسارگاد';
   const named = preface.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
   return named?.[1] ?? '';
 }

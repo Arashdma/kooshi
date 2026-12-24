@@ -205,3 +205,43 @@ test('a salary at the end of the month counts for the next, unless it is paid at
   const month = (paidAt?: 'end' | 'start') => run([salary], { profile: { paidAt } })[0].month;
   expect([month(), month('end'), month('start')]).toEqual(['1405/10', '1405/10', '1405/09']);
 });
+
+describe('banks whose wording is not known in full', () => {
+  const at = (toman: number, text: string) =>
+    transaction('1405/02/20', toman, text, { bank: 'پاسارگاد' });
+  test('money sent to a broker is an investment, and is remembered', () => {
+    const [entry] = run([at(-5_000_000, 'سند خرید کالا در کسب و کار "کارگزاری نمونه"')]);
+    expect(entry.payee.key).toBe('broker:نمونه');
+    expect(suggestion(entry)).toMatchObject({ category: 'savings', name: 'کارگزاری نمونه' });
+  });
+  test('the owner is recognised with the family name first', () => {
+    const own = [at(5_000_000, 'واریز پایا توسط نمونه سارا رضا')];
+    expect(suggestion(run(own, { ownerName: 'سارا نمونه' })[0])).toMatchObject({
+      category: 'transfer',
+    });
+    expect(suggestion(run(own, { ownerName: 'سارا نمونه‌ای' })[0])).toMatchObject({
+      category: 'income',
+    });
+  });
+});
+
+describe('a salary that is moved to another own account', () => {
+  const at = (time: string, toman: number, bank: string) =>
+    transaction('1405/02/12', toman, 'انتقال', { time, bank });
+  const sent = at('09:03', -100_000_000, 'بانکینو');
+  const received = at('09:05', 100_000_000, 'سامان');
+  const asIncome = { [received.id]: { category: 'income' as const, name: 'حقوق' } };
+  test('counts once, even when it was called income before', () => {
+    expect(run([received], { overrides: asIncome }).map(category)).toEqual(['income']);
+    expect(run([sent, received], { overrides: asIncome }).map(category)).toEqual([
+      'transfer',
+      'transfer',
+    ]);
+  });
+  test('needs two banks and about the same time', () => {
+    const later = at('11:00', 100_000_000, 'سامان');
+    const sameBank = at('09:04', 100_000_000, 'بانکینو');
+    expect(run([sent, later]).map(category)).toEqual([undefined, undefined]);
+    expect(run([sent, sameBank]).map(category)).toEqual([undefined, undefined]);
+  });
+});

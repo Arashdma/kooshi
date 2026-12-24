@@ -47,9 +47,16 @@ export function recognise({ text, amount, bank }: Transaction): Recognised {
       ? payee('fromiban', 'واریز از حساب', account)
       : payee('iban', 'انتقال به حساب', account);
   if (!KNOWN_WORDING.has(bank)) {
+    const broker = find(/کارگزاری ([آ-ی]+)/);
+    if (broker)
+      return isDeposit
+        ? { payee: { key: '', kind: 'واریز از کارگزاری', person: `کارگزاری ${broker}` } }
+        : { payee: { key: `broker:${broker}`, kind: 'کارگزاری', person: `کارگزاری ${broker}` } };
     const shop = /خرید/.test(text) && find(/(?:پایانه|ترمینال|پذیرنده)\D{0,12}(\d{6,15})(?!\d)/);
     if (shop) return payee('pos', 'کارت‌خوان', shop);
     // Only a card that is named as the other side; the user's own card is printed too.
+    if (!isDeposit && person && /حواله|انتقال/.test(text))
+      return { payee: { key: `to:${person}`, kind: 'حواله', person } };
     const other = isDeposit
       ? find(/(?:از کارت|کارت مبدا)\D{0,12}(\d{16})(?!\d)/)
       : find(/(?:به کارت|کارت مقصد)\D{0,12}(\d{16})(?!\d)/);
@@ -66,6 +73,7 @@ function personName(text: string): string | undefined {
     text.match(/بنام:? (?!از درگاه)(.+?)(?= - | ?از درگاه| ?بانک |$)/) ??
     text.match(/\d{24} ?(?:به|از) (.+?) ش\.پ/) ??
     text.match(/\d{10,} - ([^\d-]{4,40})$/) ??
+    text.match(/(?:حواله|انتقال).* گیرنده ([آ-ی ]{3,40}?)(?= بانک |$)/) ??
     text.match(/نام کامل طرف مقابل ?: ?([^،,:]{3,40})/);
   return match?.[1].trim();
 }

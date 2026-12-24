@@ -1,4 +1,5 @@
 /** Decides what each transaction was: from the user's answers, learned payees, or the bank's own text. */
+import { normalize } from './text';
 import type {
   AppState,
   Entry,
@@ -21,6 +22,7 @@ const MILLION_TOMAN = 1e7;
 /** Money paid from this day on is often for the month ahead (salaries, instalments). */
 const NEXT_MONTH_FROM_DAY = 25;
 const UNUSUAL_FACTOR = 5;
+const SAME_TRANSFER_MINUTES = 10;
 
 type Rules = Pick<
   AppState,
@@ -35,6 +37,7 @@ export function identify(state: Rules): Entry[] {
   const reversed = new Set(items.map((i) => reversedDocument(i.transaction.text)).filter(Boolean));
   const byPayee = Map.groupBy(items, (i) => i.payee.key);
   const learned = learnFromAnswers(items, state);
+  const betweenOwn = ownTransfers(state.transactions);
 
   const entries: Entry[] = items.map(({ transaction, payee, label }) => {
     const base = { ...transaction, payee, manual: false };
@@ -46,7 +49,11 @@ export function identify(state: Rules): Entry[] {
     const unusual = !override && !!rule && isShop(payee) && isUnusual(transaction, rule, siblings);
 
     let answer: Label | undefined;
-    if (override) answer = { category: override.category, name: override.name || rule?.name || '' };
+    // «Income» may have been answered before the account it really came from was added.
+    if (betweenOwn.has(transaction.id) && (!override || override.category === 'income'))
+      answer = { category: 'transfer', name: 'بین حساب‌های خودم' };
+    else if (override)
+      answer = { category: override.category, name: override.name || rule?.name || '' };
     else if (reversed.has(transaction.documentNo))
       answer = { category: 'transfer', name: 'تراکنش ناموفق' };
     else if (payee.code && state.ownAccounts.includes(payee.code))
@@ -69,6 +76,31 @@ export function identify(state: Rules): Entry[] {
   return [...entries, ...state.manual.map(fromManual)].sort((a, b) =>
     (b.date + b.time).localeCompare(a.date + a.time),
   );
+}
+
+/**
+ * Money that left one of the user's accounts and reached another within minutes. Counting it as income
+ * would count a salary twice.
+ */
+function ownTransfers(transactions: Transaction[]): Set<string> {
+  const minutes = (t: Transaction) => Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3));
+  const byDayAndSize = Map.groupBy(
+    transactions.filter((t) => t.time && Math.abs(t.amount) >= MILLION_TOMAN),
+    (t) => `${t.date}|${Math.abs(t.amount)}`,
+  );
+  const found = new Set<string>();
+  for (const group of byDayAndSize.values())
+    for (const sent of group.filter((t) => t.amount < 0)) {
+      const received = group.find(
+        (t) =>
+          t.amount > 0 &&
+          t.bank !== sent.bank &&
+          !found.has(t.id) &&
+          Math.abs(minutes(t) - minutes(sent)) <= SAME_TRANSFER_MINUTES,
+      );
+      if (received) found.add(sent.id).add(received.id);
+    }
+  return found;
 }
 
 /** Rules by exact amount come from version 2 files, for payments whose payee changes every month. */
@@ -141,7 +173,8 @@ function learnFromAnswers(
   return learned;
 }
 /** Terminals, gateways, cards and accounts identify a payee. People paying us back do not: each time differs. */
-export const isLearnable = (payee: Payee) => /^(pos|net|card|iban|fromiban):/.test(payee.key);
+export const isLearnable = (payee: Payee) =>
+  /^(pos|net|card|iban|fromiban|broker|to):/.test(payee.key);
 
 /** Only shops have a usual price. What people send to a person or an account varies freely. */
 const isShop = (payee: Payee) => /^(pos|net):/.test(payee.key);
@@ -200,7 +233,10 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   if (payee.kind === 'قبض') return { category: 'bills', name: 'قبض', reason: '' };
   if (size >= MILLION_TOMAN && sameDay.some((e) => e.amount === -amount))
     return { category: 'transfer', name: 'فقط رد شد', reason: 'همان روز همین مبلغ برگشته' };
-  if (state.ownerName && (payee.person ?? entry.text).includes(state.ownerName))
+  if (payee.kind === 'واریز از کارگزاری') return undefined;
+  if (payee.key.startsWith('broker:'))
+    return { category: 'savings', name: payee.person, reason: 'سرمایه‌گذاری خرج نیست' };
+  if (state.ownerName && hasName(payee.person ?? entry.text, state.ownerName))
     return { category: 'transfer', name: 'حساب خودم', reason: 'به نام خودت' };
   if (amount > 0) return suggestDeposit(entry, sameDay, state.profile);
 
@@ -214,6 +250,12 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
     suggestRegular(entry, state.profile) ??
     (payee.key.startsWith('pos:') ? suggestByRoutine(entry, state.profile) : undefined)
   );
+}
+
+/** Some banks print the family name first. */
+function hasName(text: string, name: string): boolean {
+  const words = new Set(normalize(text).split(/[^\p{L}]+/u));
+  return text.includes(name) || (name.includes(' ') && name.split(' ').every((w) => words.has(w)));
 }
 
 function suggestDeposit(entry: UnknownEntry, sameDay: Entry[], { paidBy }: Profile): Suggestion {
@@ -241,6 +283,7 @@ function suggestMonthly(entry: UnknownEntry, all: Entry[]): Suggestion | undefin
   const match = all.find(
     (e): e is KnownEntry =>
       e.known &&
+      e.category !== 'transfer' &&
       e.amount < 0 &&
       monthOf(e.date) === lastMonth &&
       Math.abs(-e.amount - size) <= size * 0.1 &&
