@@ -10,7 +10,8 @@ const chooseSystem = (name) => {
     .querySelectorAll('.systems button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.choose === name));
 };
-chooseSystem(/Windows/.test(navigator.userAgent) ? 'windows' : 'mac');
+const agent = navigator.userAgent;
+chooseSystem(/Android/.test(agent) ? 'android' : /Windows/.test(agent) ? 'windows' : 'mac');
 document.querySelectorAll('.systems, .other').forEach((element) => (element.hidden = false));
 document
   .querySelectorAll('[data-choose]')

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">کوشی</string>
+    <string name="cannot_open">این فایل باز نشد</string>
+    <string name="cannot_save">داده ذخیره نشد</string>
+    <string name="cannot_save_backup">پشتیبان ذخیره نشد</string>
+    <string name="old_web_view">موتور صفحه‌ی گوشیت قدیمیه</string>
+    <string name="old_web_view_detail">برنامه‌ی «Android System WebView» (یا کروم) رو از فروشگاه گوشیت به‌روز کن و دوباره کوشی رو باز کن.</string>
+    <string name="fine">باشه</string>
+    <color name="canvas">#0F0F0E</color>
+    <style name="Kooshi" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:colorAccent">#FFB92E</item>
+        <item name="android:statusBarColor">@color/canvas</item>
+        <item name="android:navigationBarColor">@color/canvas</item>
+    </style>
+</resources>

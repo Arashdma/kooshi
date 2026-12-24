@@ -20,6 +20,7 @@ export async function importFiles(
 ): Promise<{ state: AppState; notices: Notice[] }> {
   let state = initial;
   const notices: Notice[] = [];
+  const read: Read[] = [];
   for (const file of files) {
     try {
       if (isBackup(file)) {
@@ -34,15 +35,45 @@ export async function importFiles(
         const base = state.demo ? { ...emptyState(), profile: state.profile } : state;
         const added = onlyNew(base.transactions, statement.transactions);
         state = addStatement(base, statement, added);
-        notices.push(describe(statement, added.length));
+        read.push({
+          ...statement,
+          files: 1,
+          count: statement.transactions.length,
+          added: added.length,
+        });
       }
     } catch (error) {
       const detail = error instanceof FileError ? error.message : 'این فایل رو نتونستم بخونم.';
       notices.push({ tone: 'error', title: file.name, detail });
     }
   }
-  return { state, notices };
+  // Somebody new may bring a year of five banks. One line for each bank is enough then.
+  const banks = [...Map.groupBy(read, (r) => r.bank).values()].map((list) => list.reduce(join));
+  return {
+    state,
+    notices: [...(read.length > MANY_FILES ? banks : read).map(describe), ...notices],
+  };
 }
+
+const MANY_FILES = 4;
+/** What was read from one statement, or from all statements of a bank. */
+interface Read extends Pick<Statement, 'bank' | 'totals' | 'skippedRows'> {
+  files: number;
+  count: number;
+  added: number;
+}
+const join = (a: Read, b: Read): Read => ({
+  bank: a.bank,
+  files: a.files + b.files,
+  count: a.count + b.count,
+  added: a.added + b.added,
+  skippedRows: a.skippedRows + b.skippedRows,
+  totals: [a.totals, b.totals].includes('mismatch')
+    ? 'mismatch'
+    : a.totals === b.totals
+      ? a.totals
+      : 'not-printed',
+});
 
 async function readBackup(file: File): Promise<AppState> {
   try {
@@ -70,16 +101,17 @@ function addStatement(
   };
 }
 
-function describe({ bank, transactions, totals, skippedRows }: Statement, added: number): Notice {
-  const repeated = transactions.length - added;
+function describe({ bank, files, count, added, totals, skippedRows }: Read): Notice {
+  const repeated = count - added;
   const totalsText = {
     match: 'جمعش با بانک می‌خونه.',
     mismatch: 'جمعش با بانک نمی‌خونه؛ شاید سطری جا افتاده.',
-    'not-printed': 'بانک جمع رو ننوشته بود.',
+    'not-printed': files > 1 ? 'بانک جمع بعضی‌ها رو ننوشته بود.' : 'بانک جمع رو ننوشته بود.',
   }[totals];
+  const from = files > 1 ? ` از ${formatNumber(files)} فایل` : '';
   return {
     tone: totals === 'mismatch' || skippedRows ? 'warning' : 'good',
-    title: `${bank}: ${formatNumber(added)} تراکنش جدید${repeated ? `، ${formatNumber(repeated)} تکراری` : ''}`,
+    title: `${bank}: ${formatNumber(added)} تراکنش جدید${from}${repeated ? `، ${formatNumber(repeated)} تکراری` : ''}`,
     detail: totalsText + (skippedRows ? ` ${formatNumber(skippedRows)} سطر خونده نشد.` : ''),
   };
 }

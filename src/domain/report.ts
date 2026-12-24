@@ -110,3 +110,12 @@ function coversWholeMonth(entries: Entry[], month: Month): boolean {
     .map((e) => dayOf(e.date));
   return days.length > 0 && Math.min(...days) <= 4 && Math.max(...days) >= daysInMonth(month) - 4;
 }
+
+/** Every month there is, and the one to open first: the latest that is not just a few loose days. */
+export function reportMonths(entries: Entry[]): { months: Month[]; first: Month | undefined } {
+  const counts = new Map<Month, number>();
+  for (const { month } of entries) counts.set(month, (counts.get(month) ?? 0) + 1);
+  const months = [...counts.keys()].sort();
+  const most = Math.max(0, ...counts.values());
+  return { months, first: months.findLast((m) => counts.get(m)! >= most / 2) };
+}

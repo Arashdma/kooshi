@@ -1,6 +1,6 @@
 {
   "name": "koosh",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "mac": "npm run build && bash macos/build.sh",
     "windows": "npm run build && bash windows/build.sh",
+    "android": "npm run build && bash android/build.sh",
     "site": "tsc --noEmit && vite build --mode site",
     "test": "vitest run",
     "test:offline": "mkdir -p build && swiftc macos/tests/main.swift macos/OfflineWebView.swift -o build/offline-test && build/offline-test",
@@ -34,7 +35,7 @@
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   },
-  "description": "Reads your Persian bank statements and shows where the money went. Offline, on your Mac or PC.",
+  "description": "Reads your Persian bank statements and shows where the money went. Offline, on your Mac, PC or phone.",
   "license": "MIT",
   "prettier": {
     "singleQuote": true,

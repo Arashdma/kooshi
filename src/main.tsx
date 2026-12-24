@@ -1,3 +1,4 @@
+import './platform/older-browsers';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { ToastProvider } from './components/Toast';

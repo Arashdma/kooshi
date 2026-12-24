@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { answer, identify, rememberAnswers, suggestByRoutine } from '../src/domain/identify';
+import {
+  answer,
+  byImportance,
+  identify,
+  rememberAnswers,
+  suggestByRoutine,
+} from '../src/domain/identify';
 import { emptyState, parseState } from '../src/domain/state';
 import { onlyNew } from '../src/domain/statement';
 import type { AppState, CategoryId, Entry, Transaction } from '../src/domain/types';
@@ -226,7 +232,7 @@ describe('banks whose wording is not known in full', () => {
     const deposit = at(400_000, `انتقال به کارت شماره کارت طرف مقابل : ${card}`);
     const paid = transaction('1405/02/01', -1_000, `خرید با کارت ${card}`);
     expect(suggestion(run([deposit])[0])).toMatchObject({ category: 'eatingOut' });
-    expect(suggestion(run([deposit, paid])[0])).toMatchObject({ category: 'transfer' });
+    expect(run([deposit, paid]).map(category)).toContain('transfer');
     expect(suggestion(run([at(200_000, 'نقدی 1000')])[0])).toMatchObject({ category: 'transfer' });
   });
   test('the owner is recognised with the family name first', () => {
@@ -238,11 +244,16 @@ describe('banks whose wording is not known in full', () => {
       category: 'income',
     });
   });
+  test('money sent to the owner’s own name is not asked about', () => {
+    const sent = at(-5_000_000, 'برداشت حواله پل 140502010000000000001 گیرنده سارا نمونه بانک ملت');
+    expect(category(run([sent], { ownerName: 'سارا نمونه' })[0])).toBe('transfer');
+    expect(category(run([sent], { ownerName: 'رضا آزمایشی' })[0])).toBeUndefined();
+  });
 });
 
 describe('a salary that is moved to another own account', () => {
-  const at = (time: string, toman: number, bank: string) =>
-    transaction('1405/02/12', toman, 'انتقال', { time, bank });
+  const at = (time: string, toman: number, bank: string, text = 'انتقال') =>
+    transaction('1405/02/12', toman, text, { time, bank });
   const sent = at('09:03', -100_000_000, 'بانکینو');
   const received = at('09:05', 100_000_000, 'سامان');
   const asIncome = { [received.id]: { category: 'income' as const, name: 'حقوق' } };
@@ -272,4 +283,120 @@ describe('a salary that is moved to another own account', () => {
     expect(run([sent, later]).map(category)).toEqual([undefined, undefined]);
     expect(run([sent, sameBank]).map(category)).toEqual([undefined, undefined]);
   });
+  test('not when a row names somebody else', () => {
+    const toFriend = at(
+      '09:03',
+      -100_000_000,
+      'بانکینو',
+      'انتقال به کارت 5022290000000004 دوست نمونه',
+    );
+    const byCard = (card: string) =>
+      at('09:05', 100_000_000, 'سامان', `انتقال از اینترنت از ک ${card}`);
+    // 603799 is Melli, and the money left Bankino.
+    expect(run([sent, byCard('6037990000000009')]).map(category)).toEqual([undefined, undefined]);
+    expect(run([sent, byCard('5859470000000009')]).map(category)).toEqual(['transfer', 'transfer']);
+    expect(run([toFriend, received]).map(category)).toEqual([undefined, undefined]);
+  });
+  test('of two equal ones, the first to arrive is the other half', () => {
+    const again = at('09:09', 100_000_000, 'سامان');
+    const entries = run([sent, again, received]);
+    expect(entries.filter((e) => e.known).map((e) => e.id)).toEqual(
+      expect.arrayContaining([sent.id, received.id]),
+    );
+    expect(entries.find((e) => e.id === again.id)?.known).toBe(false);
+  });
+  test('the user has the last word', () => {
+    const certain = { [received.id]: { ...asIncome[received.id], certain: true } };
+    expect(run([sent, received], { overrides: certain }).map(category)).toContain('income');
+  });
+});
+
+describe('things Kooshi knows by itself', () => {
+  const at = (toman: number, text: string, extra = {}) =>
+    transaction('1405/02/01', toman, text, { bank: 'ملت', ...extra });
+  test('interest, bills and mobile credit', () => {
+    const known = (toman: number, text: string) => category(run([at(toman, text)])[0]);
+    expect(known(50_000, 'واریز سود سپرده کوتاه مدت')).toBe('income');
+    expect(known(-90_000, 'پرداخت قبض 1234567890')).toBe('bills');
+    expect(known(-20_000, 'خرید شارژ مستقیم')).toBe('bills');
+    expect(known(400_000, 'واریز یارانه نقدی')).toBe('income');
+    expect(known(20_000_000, 'واریز عیدی و پاداش')).toBe('income');
+    expect(known(3_000_000, 'تسویه پذیرنده شاپرک')).toBe('income');
+  });
+  test('a failed purchase, by amount, when the bank does not name the document', () => {
+    const paid = at(-300_000, 'خرید از پایانه 90000001', { time: '10:00' });
+    const back = at(300_000, 'اصلاح سند شماره: 777', { time: '10:04' });
+    const elsewhere = at(-300_000, 'خرید از پایانه 90000001', { time: '10:00', bank: 'ملی' });
+    expect(run([paid, back]).map(category)).toEqual(['transfer', 'transfer']);
+    expect(run([elsewhere, back]).filter((e) => e.known)).toHaveLength(1);
+  });
+  test('somebody who pays for the same thing three times, until it is a lot more', () => {
+    const from = (toman: number) => at(toman, 'انتقال از کارت 5022290000000004');
+    const [a, b, c, d, big] = [5e6, 6e6, 5e6, 7e6, 90e6].map(from);
+    const customer = { category: 'income' as const, name: 'مشتری' };
+    const overrides = { [a.id]: customer, [b.id]: customer };
+    const find = (o: AppState['overrides'], id: string) =>
+      run([a, b, c, d, big], { overrides: o }).find((e) => e.id === id)?.known;
+    expect(find(overrides, d.id)).toBe(false);
+    expect(find({ ...overrides, [c.id]: customer }, d.id)).toBe(true);
+    expect(find({ ...overrides, [c.id]: customer }, big.id)).toBe(false);
+  });
+  test('something lent that comes back', () => {
+    const lent = at(-8_000_000, 'انتقال به کارت 5022290000000004');
+    const back = at(8_000_000, 'انتقال از کارت 5022290000000004', { date: '1405/03/01' });
+    const overrides = { [lent.id]: { category: 'transfer' as const, name: 'قرض', onlyThis: true } };
+    expect(
+      suggestion(run([lent, back], { overrides }).find((e) => e.id === back.id)!),
+    ).toMatchObject({
+      category: 'transfer',
+      name: 'قرض',
+    });
+  });
+});
+
+describe('what the user says about their routine', () => {
+  const at = (date: string, toman: number, text: string, time = '12:00') =>
+    transaction(date, toman, text, { bank: 'ملت', time });
+  test('cash is written down by the user, or counts as spent', () => {
+    const cash = at('1405/02/01', -2_000_000, 'برداشت وجه از خودپرداز 1234');
+    expect(suggestion(run([cash])[0])).toMatchObject({ category: 'transfer' });
+    expect(suggestion(run([cash], { profile: { cash: 'spent' } })[0])).toMatchObject({
+      category: 'groceries',
+    });
+  });
+  test('rent in the middle of the month', () => {
+    const rent = cardTransfer('1405/02/15', 20_000_000);
+    const guess = (rentAt?: 'middle') =>
+      suggestion(run([rent], { profile: { living: 'rent', rentAt } })[0])?.category;
+    expect([guess('middle'), guess()]).toEqual(['home', undefined]);
+  });
+  test('a second fixed income is asked about once', () => {
+    const [first, second] = [
+      at('1405/02/27', 18_000_000, 'واریز پل 1'),
+      at('1405/03/28', 18_000_000, 'واریز پل 2'),
+    ];
+    const overrides = { [first.id]: { category: 'income' as const, name: 'کار دوم' } };
+    const known = (otherIncome?: 'fixed') =>
+      run([first, second], { overrides, profile: { otherIncome } }).filter((e) => e.known).length;
+    expect([known(), known('fixed')]).toEqual([1, 2]);
+  });
+  test('lunch at work', () => {
+    const buy = shop('1405/10/01', 300_000, '90000001', { time: '13:00' });
+    const guess = (lunch: 'out' | 'brought') =>
+      suggestByRoutine(buy, { onTheWay: 'groceries', lunch })?.category;
+    expect([guess('out'), guess('brought')]).toEqual(['eatingOut', 'groceries']);
+  });
+  test('money from a card of the user that Kooshi has no statement of', () => {
+    const card = '6037990000000009';
+    const back = at('1405/02/01', 400_000, `انتقال از کارت ${card}`);
+    expect(category(run([back], { ownCards: [card] })[0])).toBe('transfer');
+    expect(category(run([back])[0])).toBeUndefined();
+  });
+});
+
+test('the place that settles the most money is asked about first', () => {
+  const often = ['1405/01/02', '1405/02/02', '1405/03/02'].map((d) => shop(d, 900_000, '90000001'));
+  const once = shop('1405/03/05', 2_000_000, '90000002');
+  const unknown = run([...often, once]).filter((e) => !e.known);
+  expect(unknown.sort(byImportance(unknown))[0].payee.code).toBe('90000001');
 });

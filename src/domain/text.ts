@@ -37,3 +37,9 @@ export function formatMoney(rial: number): string {
   if (toman >= 1e3) return `${formatNumber(Math.round(toman / 1e3), 0)} هزار تومان`;
   return `${formatNumber(Math.round(toman), 0)} تومان`;
 }
+
+/** Some banks print the family name first. */
+export function hasName(text: string, name: string): boolean {
+  const words = new Set(normalize(text).split(/[^\p{L}]+/u));
+  return text.includes(name) || (name.includes(' ') && name.split(' ').every((w) => words.has(w)));
+}

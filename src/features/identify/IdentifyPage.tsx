@@ -18,7 +18,7 @@ import { Field } from '../../components/Field';
 import { Kooshi, type Mood } from '../../components/Kooshi';
 import { categoryName, MOVEMENTS, SPENDING } from '../../domain/categories';
 import { formatDay, formatMonth } from '../../domain/dates';
-import { answer, identify, isLearnable } from '../../domain/identify';
+import { answer, byImportance, identify, isLearnable } from '../../domain/identify';
 import { formatMoney, formatNumber, normalize, toPersianDigits } from '../../domain/text';
 import type {
   AppState,
@@ -70,13 +70,13 @@ export function IdentifyPage({
   }, [mood]);
 
   const unknown = entries.filter((e): e is UnknownEntry => !e.known);
+  const compare = byImportance(unknown);
   const queue = unknown
     .filter((e) => e.month === month)
     // Payments and deposits are kept apart, so the kind of question does not keep changing.
     .sort(
       (a, b) =>
-        (Number(a.amount > 0) - Number(b.amount > 0)) * (depositsFirst ? -1 : 1) ||
-        Math.abs(b.amount) - Math.abs(a.amount),
+        (Number(a.amount > 0) - Number(b.amount > 0)) * (depositsFirst ? -1 : 1) || compare(a, b),
     );
   const deposits = queue.filter((e) => e.amount > 0).length;
   const current = queue.find((e) => !postponed.includes(e.id)) ?? queue[0];
@@ -252,22 +252,22 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         type="button"
         aria-pressed={isChosen}
         onClick={() => choose(id)}
-        className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors ${isChosen ? 'border-ink bg-ink font-bold text-canvas' : 'border-line hover:bg-hover'}`}
+        className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors max-md:min-h-19 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:text-center max-md:text-xs ${isChosen ? 'border-ink bg-ink font-bold text-canvas' : 'border-line hover:bg-hover'}`}
       >
         <Icon className="size-[19px] shrink-0" style={{ color }} />
-        <span className="min-w-0 flex-1 truncate">{categoryName(id, state)}</span>
+        <span className="min-w-0 md:flex-1 md:truncate">{categoryName(id, state)}</span>
       </button>
     );
   };
 
   return (
-    <section className="panel animate-rise p-6 md:p-7">
+    <section className="panel animate-rise p-5 md:p-7">
       <p className="text-muted">
         {formatDay(entry.date)}
         {entry.time && `، ساعت ${toPersianDigits(entry.time)}`}
       </p>
       <p
-        className={`text-4xl leading-normal font-extrabold ${isDeposit ? 'text-positive' : 'text-negative'}`}
+        className={`text-[28px] leading-normal md:text-4xl font-extrabold ${isDeposit ? 'text-positive' : 'text-negative'}`}
       >
         {isDeposit ? (
           <ArrowDownLeft className="me-2 inline size-8" aria-label="واریز" />
@@ -332,7 +332,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         </>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">{SPENDING.map(chip)}</div>
+          <div className="mt-6 grid grid-cols-3 gap-2">{SPENDING.map(chip)}</div>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
             {MOVEMENTS.filter((id) => id !== 'income').map(chip)}
           </div>
@@ -353,11 +353,14 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
           <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />
         </div>
       )}
-      <div className="mt-5 flex gap-2">
-        <Button size="lg" disabled={!category} onClick={submit}>
+      {/* On a phone the answer is long, so the button comes along once something is chosen. */}
+      <div
+        className={`mt-5 flex gap-2 ${category ? 'max-md:sticky max-md:bottom-28 max-md:z-10' : ''}`}
+      >
+        <Button size="lg" className="max-md:flex-1" disabled={!category} onClick={submit}>
           همینه
         </Button>
-        <Button size="lg" variant="ghost" onClick={onLater}>
+        <Button size="lg" variant="ghost" className="max-md:bg-raised" onClick={onLater}>
           بعداً
         </Button>
       </div>
@@ -376,9 +379,13 @@ function SamePlace({ entries, current }: { entries: Entry[]; current: UnknownEnt
     ? entries.filter((e) => e.payee.key === current.payee.key && e.id !== current.id)
     : [];
   if (!same.length) return null;
+  const total = same.reduce((sum, e) => sum + e.amount, current.amount);
   return (
     <section>
       <h2 className="mb-1 font-bold">{current.amount > 0 ? 'قبلاً از همین‌جا' : 'قبلاً همین‌جا'}</h2>
+      <p className="text-sm text-muted">
+        {formatNumber(same.length + 1)} بار، جمعاً {formatMoney(total)}
+      </p>
       <ul className="divide-y divide-line">
         {same.slice(0, 5).map((e) => (
           <li key={e.id} className="flex justify-between gap-3 py-1.5 text-sm">

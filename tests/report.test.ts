@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { addMonths, daysInMonth, weekdayName } from '../src/domain/dates';
 import { demoState } from '../src/domain/demo';
 import { identify } from '../src/domain/identify';
-import { monthReport } from '../src/domain/report';
+import { monthReport, reportMonths } from '../src/domain/report';
 import { emptyState } from '../src/domain/state';
 import { formatMoney, parseNumber } from '../src/domain/text';
 import { shop, transaction } from './helpers';
@@ -43,4 +43,16 @@ test('numbers', () => {
   expect(parseNumber('۱٬۲۵۰٬۰۰۰-')).toBe(-1_250_000);
   expect(parseNumber('ندارد')).toBeNull();
   expect(formatMoney(-12_500_000)).toBe('۱٫۲۵ میلیون تومان');
+});
+
+test('opens the latest month that is more than a few loose days', () => {
+  const rows = (month: string, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      shop(`${month}/${String(i + 1).padStart(2, '0')}`, 1000),
+    );
+  const months = (...lists: ReturnType<typeof rows>[]) =>
+    reportMonths(identify({ ...emptyState(), transactions: lists.flat() })).first;
+  expect(months(rows('1405/07', 20), rows('1405/08', 15), rows('1405/09', 3))).toBe('1405/08');
+  expect(months(rows('1405/09', 3))).toBe('1405/09');
+  expect(months()).toBeUndefined();
 });

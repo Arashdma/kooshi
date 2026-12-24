@@ -20,6 +20,8 @@ interface Props<T extends string> {
 
 const ROW_HEIGHT = 42;
 const MARGIN = 14;
+/** Below this the list is a sheet from the bottom. The same as `md` in the styles. */
+const PHONE = 768;
 
 /** Listbox. Focus stays on the button; the active option is announced with aria-activedescendant. */
 export function Select<T extends string>({
@@ -55,6 +57,15 @@ export function Select<T extends string>({
         options.findIndex((o) => o.value === value),
       ),
     );
+    if (innerWidth < PHONE)
+      return setPosition({
+        width: '100%',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        top: 'auto',
+        maxHeight: '75dvh',
+      });
     setPosition({
       width,
       right: 'auto',
@@ -99,12 +110,14 @@ export function Select<T extends string>({
     };
     addEventListener('pointerdown', onOutside, true);
     addEventListener('scroll', onOutside, true);
-    addEventListener('resize', close);
+    // The keyboard of a phone changes the size too; a sheet stays where it is.
+    const onResize = () => innerWidth >= PHONE && close();
+    addEventListener('resize', onResize);
     addEventListener('keydown', onKey, true);
     return () => {
       removeEventListener('pointerdown', onOutside, true);
       removeEventListener('scroll', onOutside, true);
-      removeEventListener('resize', close);
+      removeEventListener('resize', onResize);
       removeEventListener('keydown', onKey, true);
     };
   });
@@ -142,7 +155,7 @@ export function Select<T extends string>({
           role="listbox"
           aria-label={label}
           style={position}
-          className="fixed m-0 animate-rise overflow-y-auto overscroll-contain rounded-2xl border border-line bg-raised p-1.5 text-ink shadow-overlay"
+          className="fixed m-0 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-raised p-1.5 text-ink shadow-overlay backdrop:bg-black/50 max-md:max-w-none max-md:animate-sheet max-md:rounded-t-[28px] max-md:rounded-b-none max-md:p-4 max-md:pb-8 md:animate-rise md:backdrop:hidden"
         >
           <div className={`grid gap-0.5 ${columns === 2 ? 'grid-cols-2' : ''}`}>
             {options.map((option, index) => {
@@ -160,7 +173,7 @@ export function Select<T extends string>({
                     data-active={active === index || undefined}
                     onPointerMove={() => setActive(index)}
                     onClick={() => choose(index)}
-                    className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm data-active:bg-hover ${isSelected ? 'font-semibold' : ''}`}
+                    className={`flex h-10 max-md:h-13 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm data-active:bg-hover ${isSelected ? 'font-semibold' : ''}`}
                   >
                     {Icon && (
                       <Icon className="size-[18px] shrink-0" style={{ color: option.color }} />

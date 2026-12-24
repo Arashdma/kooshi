@@ -30,6 +30,43 @@ const BANKS: Record<string, string> = {
 };
 const NAMES = Object.values(BANKS).sort((a, b) => b.length - a.length);
 
+/** The bank that issued a card, by its first six digits, for the banks people move money between. */
+const CARDS: Record<string, string> = {
+  '603799': 'ملی',
+  '610433': 'ملت',
+  '991975': 'ملت',
+  '603769': 'صادرات',
+  '627353': 'تجارت',
+  '585983': 'تجارت',
+  '589210': 'سپه',
+  '589463': 'رفاه',
+  '603770': 'کشاورزی',
+  '639217': 'کشاورزی',
+  '628023': 'مسکن',
+  '621986': 'سامان',
+  '502229': 'پاسارگاد',
+  '639347': 'پاسارگاد',
+  '622106': 'پارسیان',
+  '627488': 'کارآفرین',
+  '627412': 'اقتصاد نوین',
+  '502938': 'دی',
+  '639346': 'سینا',
+  '504706': 'شهر',
+  '502806': 'شهر',
+  '636214': 'آینده',
+  '505416': 'گردشگری',
+  '504172': 'رسالت',
+  '606373': 'مهر ایران',
+  '585947': 'خاورمیانه',
+};
+export const cardBank = (card: string) => CARDS[card.slice(0, 6)] ?? '';
+
+/** Digital banks use the cards and accounts of the bank behind them. */
+const BEHIND: Record<string, string> = { بلو: 'سامان', بانکینو: 'خاورمیانه' };
+/** True as well when one of them goes by its file name, because then nothing is known. */
+export const isSameBank = (a: string, b: string) =>
+  !isBankName(a) || !isBankName(b) || (BEHIND[a] ?? a) === (BEHIND[b] ?? b);
+
 /** False for a statement that goes by its file name, because its bank is unknown. */
 export const isBankName = (name: string) =>
   name === 'بلو' || name === 'بانکینو' || NAMES.includes(name);

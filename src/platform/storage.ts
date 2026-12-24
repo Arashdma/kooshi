@@ -6,6 +6,11 @@ import { emptyState, parseState } from '../domain/state';
 interface NativeBridge {
   postMessage(message: { type: 'save' | 'export' | 'menu'; data: string; name?: string }): void;
 }
+/** Android can only pass text between the page and the app, so messages go as JSON. */
+interface AndroidBridge {
+  load(): string;
+  postMessage(json: string): void;
+}
 declare global {
   interface Window {
     /** Set by the page. The Mac app calls it when a menu item is chosen. */
@@ -14,6 +19,11 @@ declare global {
     openKooshiFile?: (name: string, content: string) => void;
     webkit?: { messageHandlers?: { koosh?: NativeBridge } };
     chrome?: { webview?: NativeBridge };
+    KooshiAndroid?: AndroidBridge;
+    /** Set by the page. The Android app calls it with a file that was shared with Kooshi. */
+    openKooshiBytes?: (name: string, base64: string) => void;
+    /** Set by the page. False when there is nothing to go back to. */
+    goBackInKooshi?: () => boolean;
     /** Saved state, injected by the apps before the page loads. */
     __KOOSH__?: unknown;
   }
@@ -21,17 +31,24 @@ declare global {
 
 const STORAGE_KEY = 'koosh';
 const windowsBridge = window.chrome?.webview;
-const bridge = window.webkit?.messageHandlers?.koosh ?? windowsBridge;
+const android = window.KooshiAndroid;
+const androidBridge: NativeBridge | undefined = android && {
+  postMessage: (message) => android.postMessage(JSON.stringify(message)),
+};
+const bridge = window.webkit?.messageHandlers?.koosh ?? windowsBridge ?? androidBridge;
 export const isApp = bridge !== undefined;
 export const isWindowsApp = windowsBridge !== undefined;
+export const isAndroidApp = android !== undefined;
 /** What to call the machine in a sentence. */
-export const DEVICE = isWindowsApp ? 'کامپیوتر' : 'مک';
+export const DEVICE = isAndroidApp ? 'گوشی' : isWindowsApp ? 'کامپیوتر' : 'مک';
 
 export function loadState(): { state: AppState; damaged: boolean } {
   try {
-    const saved = isApp
-      ? window.__KOOSH__
-      : JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const saved = android
+      ? JSON.parse(android.load() || 'null')
+      : isApp
+        ? window.__KOOSH__
+        : JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     return { state: saved ? parseState(saved) : emptyState(), damaged: false };
   } catch {
     return { state: emptyState(), damaged: true };

@@ -1,5 +1,6 @@
 /* Settings and files belong to the real app. */
 aside > nav > button:last-child,
+aside > nav > button[data-add],
 aside > button {
   display: none;
 }
@@ -9,14 +10,9 @@ body aside {
 }
 @media (max-width: 767px) {
   body aside {
-    padding: 4px 8px;
+    display: contents;
   }
   aside > h1 {
     display: none;
-  }
-  aside > nav > button {
-    flex: 1 1 auto;
-    padding-inline: 5px;
-    font-size: 13px;
   }
 }

@@ -14,7 +14,7 @@
 
 ---
 
-Kooshi is an offline app for macOS and Windows that reads Persian bank statements and reports where the money went. It is a React page inside a small native shell, in Swift on the Mac and C# on Windows, that blocks all network access.
+Kooshi is an offline app for macOS, Windows and Android that reads Persian bank statements and reports where the money went. It is a React page inside a small native shell, in Swift on the Mac, C# on Windows and Java on Android, that blocks all network access.
 
 [![Latest release](https://img.shields.io/github/v/release/Arashdma/kooshi?color=ffb92e&label=release)](https://github.com/Arashdma/kooshi/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-ffb92e)](LICENSE)
@@ -33,6 +33,8 @@ open build/Kooshi.app
 
 On Windows, `npm run windows` in Git Bash builds the installer. It needs Node.js, the .NET SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The app runs on Windows 10 (1903) or later and uses the .NET Framework and WebView2 that come with it.
 
+For Android, `npm run android` needs JDK 17, the Android SDK and Gradle 9.6 or later. The app runs on Android 8 or later and uses nothing but Android itself. `node android/sign.mjs` signs the result with your own key.
+
 | Command                | What it does                                          |
 | ---------------------- | ----------------------------------------------------- |
 | `npm run dev`          | Runs the page in a browser                            |
@@ -40,10 +42,11 @@ On Windows, `npm run windows` in Git Bash builds the installer. It needs Node.js
 | `npm run test:offline` | Proves the Mac app's web view cannot use a network    |
 | `npm run mac`          | Builds `build/Kooshi.app` for Apple silicon and Intel |
 | `npm run windows`      | Builds `build/Kooshi-Setup.exe`, on Windows           |
+| `npm run android`      | Builds the Android app                                |
 | `npm run site`         | Rebuilds the live demo in `site/demo`                 |
 | `npm run format`       | Formats everything with Prettier                      |
 
-**Stack:** TypeScript, React 19, Tailwind CSS 4, Motion, PDF.js, Vite, Vitest, Swift with AppKit and WebKit, and C# with Windows Forms and WebView2.
+**Stack:** TypeScript, React 19, Tailwind CSS 4, Motion, PDF.js, Vite, Vitest, Swift with AppKit and WebKit, C# with Windows Forms and WebView2, and Java with Android's own WebView.
 
 ## How it works
 
@@ -59,10 +62,14 @@ flowchart LR
 1. **Reading.** PDF.js gives text with positions, and `spreadsheet.ts` gives the cells of `.xlsx`, `.xls` and the web pages that banks name `.xls`. Iranian banks share no statement standard, so `statement.ts` finds the table by its Persian headings. It tries several readings of a PDF and keeps the one that agrees with the printed totals or the running balance.
 2. **Merging.** Overlapping statements are safe: a transaction already known by bank, date, time, amount and document number is skipped, while real repeats within one statement are kept.
 3. **Recognising.** `payee.ts` turns the bank's description into a stable key, such as a card terminal, payment gateway, card or account number.
-4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again.
+4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. `own-money.ts` finds both sides of a move between own accounts by card, IBAN, name, bank, tracking number and time, and gives up when any of these points to somebody else. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again.
 5. **Reporting.** `report.ts` computes everything from the entries; no totals are stored. Transfers and savings are not spending, and a friend's share of a bill reduces that category.
 
 Amounts are signed integers in rial and dates are Jalali strings (`YYYY/MM/DD`) throughout.
+
+### Marking the answers
+
+`tests/life` makes up people with several banks and months of salaries, rent, loans, friends, failed payments and coincidences, writes their statements the way each bank does, and knows the truth of every row. The tests give those files to Kooshi, answer its questions, and expect no wrong answer and the right totals for every month, in any order of files.
 
 ### Layout
 
@@ -73,6 +80,7 @@ src/features/   One folder per screen.
 src/components/ Shared UI, and Kooshi.
 src/site/       What the live demo on the landing page swaps out: storage and file reading.
 macos/          The Mac shell, in Swift.
+android/        The Android shell, in Java, and tests that use the real app on an emulator.
 windows/        The Windows shell, in C#, its installer, and tests that use the real app.
 site/           The landing page: plain HTML, CSS and one script. Only `demo/` is built.
 tests/          Unit tests for the domain.
@@ -80,11 +88,11 @@ tests/          Unit tests for the domain.
 
 ### The shells
 
-The build inlines the whole page into one HTML file. The Mac shell loads it in a `WKWebView`, the Windows shell in a WebView2, and both pass the same messages for saving and exporting. The Mac has a menu bar; on Windows the page listens for the same shortcuts with Ctrl.
+The build inlines the whole page into one HTML file. The Mac shell loads it in a `WKWebView`, the Windows shell in a WebView2 and the Android shell in a `WebView`, and all pass the same messages for saving and exporting. The Mac has a menu bar; on Windows the page listens for the same shortcuts with Ctrl.
 
-Data is one JSON file, in `~/Library/Application Support/Koosh` or `%LOCALAPPDATA%\Kooshi`, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between the two.
+Data is one JSON file, in `~/Library/Application Support/Koosh` `%LOCALAPPDATA%\Kooshi` or the app's own folder on a phone, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between all three.
 
-Every push builds the Windows app on GitHub, installs it, and runs `windows/tests/app.mjs`: it reads made-up statements, saves, restores, closes and kills the app, and tries to reach the internet from it.
+Every push builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
 
 ### Staying offline
 

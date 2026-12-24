@@ -1,5 +1,4 @@
 /** Decides what each transaction was: from the user's answers, learned payees, or the bank's own text. */
-import { normalize } from './text';
 import type {
   AppState,
   Entry,
@@ -15,20 +14,36 @@ import type {
   UnknownEntry,
 } from './types';
 import { addMonths, daysBetween, dayOf, monthOf, weekdayIndex } from './dates';
-import { formatNumber } from './text';
-import { CASH_DEPOSIT, payingCard, personKey, recognise, reversedDocument } from './payee';
+import { findOwnMoney } from './own-money';
+import { formatNumber, hasName } from './text';
+import {
+  CASH_DEPOSIT,
+  CASH_WITHDRAWAL,
+  personKey,
+  isReversal,
+  recognise,
+  reversedDocument,
+} from './payee';
 
 const MILLION_TOMAN = 1e7;
 /** Money paid from this day on is often for the month ahead (salaries, instalments). */
 const NEXT_MONTH_FROM_DAY = 25;
 const UNUSUAL_FACTOR = 5;
-const SAME_TRANSFER_MINUTES = 10;
-/** Transfers between banks can wait for a holiday to end. */
-const SETTLEMENT_DAYS = 5;
+/** A failed purchase or transfer comes back within days, or after a holiday. */
+const REVERSAL_DAYS = 5;
+/** After this many equal answers, a person who pays the user is known. */
+const ENOUGH_ANSWERS = 3;
 
 type Rules = Pick<
   AppState,
-  'transactions' | 'rules' | 'overrides' | 'manual' | 'ownAccounts' | 'ownerName' | 'profile'
+  | 'transactions'
+  | 'rules'
+  | 'overrides'
+  | 'manual'
+  | 'ownAccounts'
+  | 'ownCards'
+  | 'ownerName'
+  | 'profile'
 >;
 
 export function identify(state: Rules): Entry[] {
@@ -36,15 +51,15 @@ export function identify(state: Rules): Entry[] {
     transaction,
     ...recognise(transaction),
   }));
-  const reversed = new Set(items.map((i) => reversedDocument(i.transaction.text)).filter(Boolean));
+  const reversed = findReversed(items);
   const byPayee = Map.groupBy(items, (i) => i.payee.key);
   const learned = learnFromAnswers(items, state);
-  const betweenOwn = ownTransfers(state.transactions);
+  const own = findOwnMoney(items, state);
 
   const entries: Entry[] = items.map(({ transaction, payee, label }) => {
     const base = { ...transaction, payee, manual: false };
     const override = state.overrides[transaction.id];
-    const rule = findRule(transaction, payee, state.rules) ?? learned.get(payee.key);
+    const rule = findRule(transaction, payee, state.rules) ?? learned.find(payee, transaction);
     const siblings = (byPayee.get(payee.key) ?? [])
       .map((i) => i.transaction)
       .filter((t) => t !== transaction && isTypical(t, rule, state.overrides));
@@ -52,16 +67,18 @@ export function identify(state: Rules): Entry[] {
 
     let answer: Label | undefined;
     // «Income» may have been answered before the account it really came from was added.
-    if (betweenOwn.has(transaction.id) && (!override || override.category === 'income'))
+    if (
+      own.pairs.has(transaction.id) &&
+      (!override || (override.category === 'income' && !override.certain))
+    )
       answer = { category: 'transfer', name: 'بین حساب‌های خودم' };
     else if (override)
       answer = { category: override.category, name: override.name || rule?.name || '' };
-    else if (reversed.has(transaction.documentNo))
-      answer = { category: 'transfer', name: 'تراکنش ناموفق' };
-    else if (state.ownAccounts.some((own) => isSameAccount(payee.code, own)))
-      answer = { category: 'transfer', name: 'بین حساب‌های خودم' };
+    else if (reversed.has(transaction.id)) answer = { category: 'transfer', name: 'تراکنش ناموفق' };
     else if (rule && !unusual) answer = rule;
-    else if (!rule) answer = label;
+    else if (own.isOwn({ transaction, payee }) && !label)
+      answer = { category: 'transfer', name: 'بین حساب‌های خودم' };
+    else if (!rule) answer = label ?? fixedIncome(transaction, payee, state);
 
     const month =
       override?.month ??
@@ -74,47 +91,32 @@ export function identify(state: Rules): Entry[] {
       : { ...base, month, known: false, unusual };
   });
 
-  const ownCards = new Set(state.transactions.map(payingCard).filter((c) => c !== undefined));
-  for (const entry of entries)
-    if (!entry.known)
-      entry.suggestion = ownCards.has(entry.payee.code ?? '')
-        ? { category: 'transfer', name: 'حساب خودم', reason: 'کارت خودت' }
-        : suggest(entry, entries, state);
+  for (const entry of entries) if (!entry.known) entry.suggestion = suggest(entry, entries, state);
   return [...entries, ...state.manual.map(fromManual)].sort((a, b) =>
     (b.date + b.time).localeCompare(a.date + a.time),
   );
 }
 
-/** An IBAN ends with the bank's own account number. */
-const isSameAccount = (code = '', own: string) => own.length >= 13 && code.endsWith(own);
-
 /**
- * Money that left one of the user's accounts and reached another. Counting it as income would count a
- * salary twice. Both banks print the same tracking number, or the money arrives within minutes.
+ * A second fixed income: the same amount around the same day, as answered before. Once is enough for
+ * people who said they have one, twice for the rest.
  */
-function ownTransfers(transactions: Transaction[]): Set<string> {
-  const minutes = (t: Transaction) => Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3));
-  const numbers = (t: Transaction): string[] => t.text.match(/\d{15,}/g) ?? [];
-  const isSame = (sent: Transaction, received: Transaction) => {
-    if (sent.bank === received.bank) return false;
-    if (sent.date === received.date && sent.time && received.time)
-      if (Math.abs(minutes(sent) - minutes(received)) <= SAME_TRANSFER_MINUTES) return true;
+function fixedIncome(t: Transaction, payee: Payee, state: Rules): Label | undefined {
+  const { otherIncome } = state.profile;
+  if (otherIncome === 'none' || t.amount <= 0 || payee.key) return undefined;
+  const before = state.transactions.filter((other) => {
+    const gap = Math.abs(dayOf(other.date) - dayOf(t.date));
     return (
-      Math.abs(daysBetween(sent.date, received.date)) <= SETTLEMENT_DAYS &&
-      numbers(sent).some((n) => numbers(received).includes(n))
+      state.overrides[other.id]?.category === 'income' &&
+      other.bank === t.bank &&
+      Math.abs(other.amount - t.amount) <= t.amount * 0.02 &&
+      monthOf(other.date) !== monthOf(t.date) &&
+      Math.min(gap, 30 - gap) <= 4
     );
-  };
-  const bySize = Map.groupBy(
-    transactions.filter((t) => Math.abs(t.amount) >= MILLION_TOMAN),
-    (t) => Math.abs(t.amount),
-  );
-  const found = new Set<string>();
-  for (const group of bySize.values())
-    for (const sent of group.filter((t) => t.amount < 0)) {
-      const received = group.find((t) => t.amount > 0 && !found.has(t.id) && isSame(sent, t));
-      if (received) found.add(sent.id).add(received.id);
-    }
-  return found;
+  });
+  return before.length >= (otherIncome === 'fixed' ? 1 : 2)
+    ? { category: 'income', name: state.overrides[before[0].id].name }
+    : undefined;
 }
 
 /** Rules by exact amount come from version 2 files, for payments whose payee changes every month. */
@@ -162,30 +164,89 @@ export function rememberAnswers(state: Rules): Record<string, Rule> {
     transaction,
     payee: recognise(transaction).payee,
   }));
-  return { ...Object.fromEntries(learnFromAnswers(items, state)), ...state.rules };
+  return { ...Object.fromEntries(learnFromAnswers(items, state).places), ...state.rules };
 }
 
-/** Answering once is enough: if every answer for a payee agrees, it applies to the rest of them too. */
+interface Learned {
+  places: Map<string, Rule>;
+  find: (payee: Payee, transaction: Transaction) => Rule | undefined;
+}
+/**
+ * Answering once is enough for a place: if every answer agrees, it applies to the rest of them too.
+ * People who pay the user do it for different reasons: a share today, a loan paid back tomorrow. Only a
+ * customer is learned, after a few equal answers, and a payment much bigger than those is still asked.
+ */
 function learnFromAnswers(
   items: { transaction: Transaction; payee: Payee }[],
   state: Rules,
-): Map<string, Rule> {
-  const learned = new Map<string, Rule>();
-  const conflicting = new Set<string>();
+): Learned {
+  const answers = new Map<string, { override: Override; size: number }[]>();
   for (const { transaction, payee } of items) {
-    const answer = state.overrides[transaction.id];
-    if (!answer || answer.onlyThis || !isLearnable(payee)) continue;
-    const previous = learned.get(payee.key);
-    if (previous && previous.category !== answer.category) conflicting.add(payee.key);
-    else
-      learned.set(payee.key, {
-        category: answer.category,
-        name: answer.name || previous?.name || '',
-      });
+    const override = state.overrides[transaction.id];
+    if (!override || !payee.key || payee.key.startsWith('tag:')) continue;
+    if (isLearnable(payee) && override.onlyThis) continue;
+    const size = Math.abs(transaction.amount);
+    answers.set(payee.key, [...(answers.get(payee.key) ?? []), { override, size }]);
   }
-  conflicting.forEach((key) => learned.delete(key));
-  return learned;
+  const places = new Map<string, Rule>();
+  const people = new Map<string, { rule: Rule; upTo: number }>();
+  for (const [key, list] of answers) {
+    const [{ override }] = list;
+    if (list.some((a) => a.override.category !== override.category)) continue;
+    const name = list.findLast((a) => a.override.name)?.override.name ?? '';
+    const rule = { category: override.category, name };
+    if (isLearnable({ key, kind: '' })) places.set(key, rule);
+    else if (
+      rule.category === 'income' &&
+      list.length >= ENOUGH_ANSWERS &&
+      list.every((a) => a.override.name === override.name)
+    )
+      people.set(key, { rule, upTo: 2 * Math.max(...list.map((a) => a.size)) });
+  }
+  return {
+    places,
+    find: ({ key }, { amount }) => {
+      const person = people.get(key);
+      return (
+        places.get(key) ?? (person && Math.abs(amount) <= person.upTo ? person.rule : undefined)
+      );
+    },
+  };
 }
+
+/** Payments that failed: the bank names the document, or the same amount comes back within days. */
+function findReversed(items: { transaction: Transaction; payee: Payee }[]): Set<string> {
+  const found = new Set<string>();
+  const paid = items.filter((i) => i.transaction.amount < 0);
+  for (const { transaction: back } of items) {
+    if (back.amount < 0 || !isReversal(back.text)) continue;
+    const document = reversedDocument(back.text);
+    // A transfer to an account comes back as one. Purchases and cards are corrected.
+    const isSameWay = ({ payee }: { payee: Payee }) =>
+      /برگشت/.test(back.text) === !/^(pos|net|card):/.test(payee.key);
+    const same = paid
+      .filter((i) => isSameWay(i) && i.transaction.bank === back.bank)
+      .map((i) => i.transaction)
+      .filter((t) => !found.has(t.id));
+    const named = document
+      ? paid
+          .map((i) => i.transaction)
+          .filter((t) => t.bank === back.bank && t.documentNo === document)
+      : [];
+    named.forEach((t) => found.add(t.id));
+    if (named.length) continue;
+    const last = same
+      .filter((t) => {
+        const days = daysBetween(t.date, back.date);
+        const isBefore = days > 0 || (days === 0 && t.time <= back.time);
+        return t.amount === -back.amount && isBefore && days <= REVERSAL_DAYS;
+      })
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
+    if (last) found.add(last.id);
+  }
+  return found;
+}
+
 /** Terminals, gateways, cards and accounts identify a payee. People paying us back do not: each time differs. */
 export const isLearnable = (payee: Payee) =>
   /^(pos|net|card|iban|fromiban|broker|to):/.test(payee.key);
@@ -229,6 +290,23 @@ function fromManual(entry: ManualEntry): KnownEntry {
   };
 }
 
+/**
+ * The questions whose answers settle the most money first. One answer is enough for a place, so its
+ * payments of every month count together.
+ */
+export function byImportance(
+  unknown: UnknownEntry[],
+): (a: UnknownEntry, b: UnknownEntry) => number {
+  const totals = new Map<string, number>();
+  const size = ({ payee, amount, id }: UnknownEntry) => ({
+    key: isLearnable(payee) ? payee.key : id,
+    toman: Math.abs(amount),
+  });
+  for (const { key, toman } of unknown.map(size)) totals.set(key, (totals.get(key) ?? 0) + toman);
+  const weight = (e: UnknownEntry) => totals.get(size(e).key) ?? 0;
+  return (a, b) => weight(b) - weight(a) || Math.abs(b.amount) - Math.abs(a.amount);
+}
+
 /* ------------------------------ Suggestions ------------------------------ */
 
 function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | undefined {
@@ -243,6 +321,14 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   const before = payee.key
     ? all.find((e): e is KnownEntry => e.known && e.payee.key === payee.key)
     : undefined;
+  // Money that comes back from the same card or account, such as something lent to a friend.
+  const lent = payee.code
+    ? all.find(
+        (e): e is KnownEntry => e.known && e.payee.code === payee.code && e.amount === -amount,
+      )
+    : undefined;
+  if (lent)
+    return { category: lent.category, name: lent.name, reason: 'همون مبلغی که رد و بدل کردین' };
   if (before) return { category: before.category, name: before.name, reason: 'مثل دفعه‌ی قبل' };
   if (payee.kind === 'قبض') return { category: 'bills', name: 'قبض', reason: '' };
   if (size >= MILLION_TOMAN && sameDay.some((e) => e.amount === -amount))
@@ -250,6 +336,10 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   if (payee.kind === 'واریز از کارگزاری') return undefined;
   if (payee.kind === CASH_DEPOSIT)
     return { category: 'transfer', name: 'پول نقد خودم', reason: 'خودت ریختی به حساب' };
+  if (payee.kind === CASH_WITHDRAWAL)
+    return state.profile.cash === 'spent'
+      ? { category: 'groceries', name: 'پول نقد', reason: 'گفتی خرج شده حسابش کنم' }
+      : { category: 'transfer', name: 'پول نقد', reason: 'خرج‌هاش رو خودت بنویس' };
   if (payee.key.startsWith('broker:'))
     return { category: 'savings', name: payee.person, reason: 'سرمایه‌گذاری خرج نیست' };
   if (state.ownerName && hasName(payee.person ?? entry.text, state.ownerName))
@@ -266,12 +356,6 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
     suggestRegular(entry, state.profile) ??
     (payee.key.startsWith('pos:') ? suggestByRoutine(entry, state.profile) : undefined)
   );
-}
-
-/** Some banks print the family name first. */
-function hasName(text: string, name: string): boolean {
-  const words = new Set(normalize(text).split(/[^\p{L}]+/u));
-  return text.includes(name) || (name.includes(' ') && name.split(' ').every((w) => words.has(w)));
 }
 
 function suggestDeposit(entry: UnknownEntry, sameDay: Entry[], { paidBy }: Profile): Suggestion {
@@ -321,17 +405,19 @@ function suggestRent(
   profile: Profile,
 ): Suggestion | undefined {
   const isTransfer = payee.key.startsWith('card:') || payee.key.startsWith('iban:');
-  const isTurnOfMonth = dayOf(date) >= NEXT_MONTH_FROM_DAY || dayOf(date) <= 7;
+  const day = dayOf(date);
+  const isRentDay =
+    profile.rentAt === 'middle' ? day >= 8 && day <= 24 : day >= NEXT_MONTH_FROM_DAY || day <= 7;
   const alreadyPaid = all.some((e) => e.known && e.category === 'home' && e.month === month);
   if (
     profile.living !== 'rent' ||
     !isTransfer ||
-    !isTurnOfMonth ||
+    !isRentDay ||
     alreadyPaid ||
     -amount < 5 * MILLION_TOMAN
   )
     return undefined;
-  return { category: 'home', name: 'اجاره', reason: 'انتقال بزرگ سر ماه' };
+  return { category: 'home', name: 'اجاره', reason: 'انتقال بزرگ، همون وقتِ اجاره' };
 }
 
 /** Payments the user told us they make every month, before there is a last month to compare with. */
@@ -362,12 +448,14 @@ export function suggestByRoutine(
     ? Number(entry.time.slice(0, 2)) + Number(entry.time.slice(3)) / 60
     : null;
   if (hour !== null) {
-    const { onTheWay } = profile;
+    const { onTheWay, lunch } = profile;
+    const isLunch = hour >= 12 && hour < 15 && size < MILLION_TOMAN && weekdayIndex(entry.date) < 5;
+    if (lunch === 'out' && isLunch)
+      return { category: 'eatingOut', name: 'ناهار', reason: 'وقت ناهار' };
     if ((onTheWay === 'groceries' || onTheWay === 'eatingOut') && weekdayIndex(entry.date) < 5) {
       if (hour >= 16 && hour < 20.5 && size < 2 * MILLION_TOMAN)
         return { category: onTheWay, reason: 'سر راه خونه' };
-      if (hour >= 12 && hour < 15 && size < MILLION_TOMAN)
-        return { category: 'eatingOut', reason: 'وقت ناهار' };
+      if (isLunch && lunch !== 'brought') return { category: 'eatingOut', reason: 'وقت ناهار' };
     }
     if (hour >= 20.5 || hour < 3) return { category: 'eatingOut', reason: 'آخر شب' };
   }

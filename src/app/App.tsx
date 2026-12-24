@@ -5,6 +5,7 @@ import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
 import { demoState } from '../domain/demo';
 import { identify, rememberAnswers } from '../domain/identify';
+import { reportMonths } from '../domain/report';
 import { emptyState } from '../domain/state';
 import { formatNumber } from '../domain/text';
 import type { AppState, Entry, Month } from '../domain/types';
@@ -53,8 +54,8 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const entries = useMemo(() => identify(state), [state]);
-  const { months, busiest } = useMemo(() => countMonths(entries), [entries]);
-  const month = chosenMonth && months.includes(chosenMonth) ? chosenMonth : busiest;
+  const { months, first } = useMemo(() => reportMonths(entries), [entries]);
+  const month = chosenMonth && months.includes(chosenMonth) ? chosenMonth : first;
 
   const pickFile = () => fileInput.current?.click();
   const show = (next: View, search = '') => {
@@ -86,6 +87,18 @@ export function App() {
   const openBackup = useEffectEvent((name: string, content: string) =>
     addFiles([new File([content], name)]),
   );
+  const openBytes = useEffectEvent((name: string, base64: string) =>
+    addFiles([new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name)]),
+  );
+  /** The back button of a phone: closes a dialog, then goes to the report, then leaves. */
+  const goBack = useEffectEvent((): boolean => {
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (dialog) dialog.close();
+    else if (month && isAskingAgain) setIsAskingAgain(false);
+    else if (month && view !== 'report') show('report');
+    else return false;
+    return true;
+  });
   const hasReport = month !== undefined && !isAskingAgain;
   const runCommand = useEffectEvent((command: MenuCommand) => {
     if (document.querySelector('dialog[open]')) return;
@@ -116,9 +129,13 @@ export function App() {
   useEffect(() => {
     window.openKooshiFile = (name, content) => openBackup(name, content);
     window.runKooshiCommand = (command) => runCommand(command);
+    window.openKooshiBytes = (name, base64) => openBytes(name, base64);
+    window.goBackInKooshi = () => goBack();
     return () => {
       delete window.openKooshiFile;
       delete window.runKooshiCommand;
+      delete window.openKooshiBytes;
+      delete window.goBackInKooshi;
     };
   }, []);
   useEffect(() => {
@@ -216,7 +233,7 @@ export function App() {
         onView={show}
         onAddFile={pickFile}
       />
-      <main className="min-w-0 flex-1 p-4 pb-16 md:px-8 md:pt-9">
+      <main className="min-w-0 flex-1 p-4 pb-36 md:px-8 md:pt-9 md:pb-16">
         <div className="mx-auto max-w-[1080px]">
           {state.demo && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line py-2 ps-5 pe-2">
@@ -267,6 +284,8 @@ export function App() {
           )}
           {view === 'settings' && (
             <SettingsPage
+              state={state}
+              update={update}
               onBackup={() => exportBackup(state)}
               onRestore={pickFile}
               onAskAgain={() => {
@@ -334,17 +353,4 @@ export function App() {
       )}
     </div>
   );
-}
-
-function countMonths(entries: Entry[]): { months: Month[]; busiest: Month | undefined } {
-  const counts = new Map<Month, number>();
-  for (const { month } of entries) counts.set(month, (counts.get(month) ?? 0) + 1);
-  const months = [...counts.keys()].sort();
-  const busiest = months
-    .toReversed()
-    .reduce<Month | undefined>(
-      (best, m) => (!best || counts.get(m)! > counts.get(best)! ? m : best),
-      undefined,
-    );
-  return { months, busiest };
 }

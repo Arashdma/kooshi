@@ -12,6 +12,7 @@ const tag = (key: string, kind: string, category: Label['category'], name: strin
 });
 
 export const CASH_DEPOSIT = 'واریز نقدی';
+export const CASH_WITHDRAWAL = 'برداشت نقدی';
 
 /** The user's own card, printed where a payment came from. */
 export const payingCard = ({ text, amount }: Transaction) =>
@@ -22,15 +23,31 @@ const KNOWN_WORDING: ReadonlySet<string> = new Set(['سامان', 'بلو']);
 
 export function recognise({ text, amount, bank }: Transaction): Recognised {
   const isDeposit = amount > 0;
-  if (/اصلاح (سند|کارمزد)/.test(text))
-    return tag('reversal', 'برگشت پول', 'transfer', 'برگشت تراکنش ناموفق');
+  if (isReversal(text)) return tag('reversal', 'برگشت پول', 'transfer', 'برگشت تراکنش ناموفق');
   if (/کارمزد/.test(text)) return tag('fee', 'کارمزد بانک', 'fees', 'کارمزد بانک');
   if (/تپسی/.test(text)) return tag('tapsi', 'برداشت مستقیم', 'transport', 'تپسی');
   if (/اسنپ ?فود/.test(text)) return tag('snappfood', 'برداشت مستقیم', 'eatingOut', 'اسنپ‌فود');
   if (isDeposit && /واریز حقوق/.test(text)) return tag('salary', 'حقوق', 'income', 'حقوق');
+  if (isDeposit && /یارانه/.test(text)) return tag('subsidy', 'یارانه', 'income', 'یارانه');
+  if (isDeposit && /(عیدی|پاداش|سنوات|کارانه|اضافه ?کار)/.test(text))
+    return tag('bonus', 'پاداش', 'income', 'عیدی و پاداش');
+  // What a shop sold with its own card terminal, paid out by the payment network.
+  if (isDeposit && /شاپرک|تسویه (حساب )?پذیرنده/.test(text))
+    return tag('sales', 'فروش', 'income', 'فروش با کارت‌خوان');
   if (isDeposit && /سهام عدالت/.test(text))
     return tag('dividend', 'سود', 'income', 'سود سهام عدالت');
-  if (/پرداخت قبض/.test(text)) return { payee: { key: '', kind: 'قبض' } };
+  if (isDeposit && /سود (سپرده|ماهانه|روزشمار|علی ?الحساب|کوتاه ?مدت|حساب)/.test(text))
+    return tag('interest', 'سود', 'income', 'سود سپرده');
+  if (!isDeposit && /پرداخت قبض/.test(text)) return tag('bill', 'قبض', 'bills', 'قبض');
+  if (!isDeposit && /شارژ (سیم ?کارت|ایرانسل|همراه|رایتل|مستقیم)|بسته اینترنت/.test(text))
+    return tag('charge', 'شارژ', 'bills', 'شارژ و اینترنت');
+  if (/LOAN REPAYMENT|(قسط|اقساط|بازپرداخت).*(وام|تسهیلات)/i.test(text) && !isDeposit)
+    return tag('loan-repayment', 'قسط وام', 'instalments', 'قسط وام');
+  if (/پرداخت (تسهیلات|وام)/.test(text) && isDeposit) return tag('loan', 'وام', 'transfer', 'وام');
+  if (/هزینه تمبر/.test(text)) return tag('fee', 'کارمزد بانک', 'fees', 'تمبر مالیاتی');
+  if (!isDeposit && /خودپرداز|(برداشت|پرداخت) (وجه )?نقدی?|PINPAD|\bATM\b/i.test(text))
+    return { payee: { key: '', kind: CASH_WITHDRAWAL } };
+  if (isDeposit && /^(متفرقه )?نقدی/.test(text)) return { payee: { key: '', kind: CASH_DEPOSIT } };
 
   const person = personName(text);
   const find = (pattern: RegExp) => text.match(pattern)?.[1];
@@ -59,14 +76,9 @@ export function recognise({ text, amount, bank }: Transaction): Recognised {
         ? { payee: { key: '', kind: 'واریز از کارگزاری', person: `کارگزاری ${broker}` } }
         : { payee: { key: `broker:${broker}`, kind: 'کارگزاری', person: `کارگزاری ${broker}` } };
     const shop = /خرید/.test(text) && find(/(?:پایانه|ترمینال|پذیرنده)\D{0,12}(\d{6,15})(?!\d)/);
+    if (shop && /اینترنت/.test(text)) return payee('net', 'خرید اینترنتی', shop);
     if (shop) return payee('pos', 'کارت‌خوان', shop);
     // Only a card that is named as the other side; the user's own card is printed too.
-    if (/LOAN REPAYMENT|(قسط|اقساط|بازپرداخت).*(وام|تسهیلات)/i.test(text) && !isDeposit)
-      return tag('loan-repayment', 'قسط وام', 'instalments', 'قسط وام');
-    if (/پرداخت (تسهیلات|وام)/.test(text) && isDeposit)
-      return tag('loan', 'وام', 'transfer', 'وام');
-    if (/هزینه تمبر/.test(text)) return tag('fee', 'کارمزد بانک', 'fees', 'تمبر مالیاتی');
-    if (isDeposit && /^نقدی/.test(text)) return { payee: { key: '', kind: CASH_DEPOSIT } };
     if (!isDeposit && person && /حواله|انتقال/.test(text))
       return { payee: { key: `to:${person}`, kind: 'حواله', person } };
     const other = isDeposit
@@ -86,13 +98,17 @@ function personName(text: string): string | undefined {
     text.match(/\d{24} ?(?:به|از) (.+?) ش\.پ/) ??
     text.match(/\d{10,} - ([^\d-]{4,40})$/) ??
     text.match(/(?:حواله|انتقال).* گیرنده ([آ-ی ]{3,40}?)(?= بانک |$)/) ??
+    text.match(/(?:واریز|حواله|پایا|پل|ساتنا) توسط ([آ-ی ]{3,40}?)(?= بانک |$)/) ??
     text.match(/نام کامل طرف مقابل ?: ?([^،,:]{3,40})/);
   return match?.[1].trim();
 }
 
+/** A failed purchase, or a transfer that the other bank sent back. */
+export const isReversal = (text: string) =>
+  /اصلاح (سند|کارمزد)|برگشت (حواله|انتقال|پایا|پل|ساتنا)/.test(text);
 /** The document number that a reversal cancels. */
 export const reversedDocument = (text: string) =>
-  /اصلاح (سند|کارمزد)/.test(text) ? text.match(/سند(?: شماره)?:? ?(\d+)/)?.[1] : undefined;
+  isReversal(text) ? text.match(/سند(?: شماره)?:? ?(\d+)/)?.[1] : undefined;
 
 /** Rules are looked up by payee, then by the person's name, which stays the same across their accounts. */
 export const personKey = (person: string) => `name:${person}`;

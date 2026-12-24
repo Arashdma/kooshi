@@ -44,6 +44,8 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
       const override: Override = { ...label };
       if (month !== entry.month || previous?.month) override.month = month;
       if (canRemember && !remember) override.onlyThis = true;
+      const wasOwnMoney = entry.known && entry.category === 'transfer';
+      if (category === 'income' && (wasOwnMoney || previous?.certain)) override.certain = true;
       const next = { ...s, overrides: { ...s.overrides, [id]: override } };
       return remember ? { ...next, rules: withRule(s.rules, entry, label) } : next;
     }, 'ذخیره شد');

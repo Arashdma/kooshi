@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+dependencyResolutionManagement {
+    // For the tools that check the app. The app itself uses neither.
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'Kooshi'

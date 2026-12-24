@@ -1,0 +1,54 @@
+name: Android
+on:
+  push:
+    branches: [main, 'android-*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # 34 comes with the oldest web view that Kooshi supports.
+        android: [34, 35]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kooshi-apk-${{ matrix.android }}
+          path: build/Kooshi-unsigned.apk
+      - name: Sign with a key made for this run
+        run: |
+          mkdir build/key
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj /CN=test -keyout build/key/key.pem -out build/key/cert.pem
+          node android/sign.mjs build/Kooshi-unsigned.apk build/Kooshi-release.apk build/key
+          "$ANDROID_HOME"/build-tools/36.0.0/apksigner verify --verbose --min-sdk-version 26 build/Kooshi-release.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use it on a phone
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.android }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: node android/tests/app.mjs build/Kooshi-debug.apk build/Kooshi-release.apk build/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-shots-${{ matrix.android }}
+          path: build/shots

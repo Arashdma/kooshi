@@ -50,6 +50,8 @@ export interface Override extends Label {
   month?: Month;
   /** The user said this answer is for one transaction only, so nothing is learned from it. */
   onlyThis?: boolean;
+  /** The user called it income although Kooshi had taken it for a move between own accounts. */
+  certain?: boolean;
 }
 export interface ManualEntry extends Label {
   id: string;
@@ -70,6 +72,13 @@ export interface Profile {
   paidBy?: 'friends' | 'customers' | 'employer';
   /** Bought on the way home from work. */
   onTheWay?: 'groceries' | 'eatingOut' | 'nothing';
+  rentAt?: 'turn' | 'middle';
+  /** Another payment that comes every month and is always the same size. */
+  otherIncome?: 'fixed' | 'none';
+  /** Whether the user writes down what cash was spent on. */
+  cash?: 'written' | 'spent';
+  /** On working days. */
+  lunch?: 'out' | 'brought';
 }
 
 export interface AppState {
@@ -82,6 +91,8 @@ export interface AppState {
   manual: ManualEntry[];
   /** The user's own account numbers, so moving money between them is not spending. */
   ownAccounts: string[];
+  /** Cards of the user whose statements are not here. */
+  ownCards: string[];
   ownerName: string;
   /** Custom category names. */
   categoryNames: Partial<Record<CategoryId, string>>;

@@ -36,6 +36,16 @@ const kooshiCount = () =>
   Number(powershell('@(Get-Process Kooshi -ErrorAction SilentlyContinue).Count'));
 
 const problems = [];
+/** Answers to requests of the page. The shell itself answers with 403; anything else came from outside. */
+const responses = [];
+const fromOutside = () =>
+  responses
+    .filter(
+      (r) =>
+        /^(http|ws)/.test(r.url) &&
+        (r.status !== 403 || r.statusText !== 'Offline' || r.remoteIPAddress),
+    )
+    .map((r) => `${r.url} ${r.status} ${r.remoteIPAddress ?? ''}`);
 let current;
 
 /** Starts the app and connects to its page through the debugging port, which only this test opens. */
@@ -59,6 +69,7 @@ async function start(...files) {
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.id) waiting.get(message.id)?.(message);
+    if (message.method === 'Network.responseReceived') responses.push(message.params.response);
     if (message.method === 'Runtime.exceptionThrown')
       problems.push(message.params.exceptionDetails.exception?.description);
     if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error')
@@ -234,19 +245,35 @@ const tests = {
   async 'cannot reach the network, even without the page’s own policy'() {
     problems.length = 0;
     check('this computer is online', (await fetch('https://example.com')).ok);
+    await current.send('Network.enable');
     await current.send('Page.setBypassCSP', { enabled: true });
+    // The policy is read when a page opens, so open it once more without.
+    await current.send('Page.navigate', {
+      url: `${await current.run('location.href')}?without-policy`,
+    });
+    await wait(2500);
+    check(
+      'the page is open again',
+      await current.run(
+        'location.search === "?without-policy" && !!document.querySelector("#root").children.length',
+      ),
+    );
     const tries = `(async () => {
+      window.refusedByPolicy = 0
+      addEventListener('securitypolicyviolation', () => window.refusedByPolicy++)
       const tryTo = (make) => new Promise((done) => { make(() => done(true), () => done(false)); setTimeout(done, 6000, false) })
       const image = (src) => tryTo((yes, no) => { const i = new Image(); i.onload = yes; i.onerror = no; i.src = src })
       return {
-        fetch: await tryTo((yes, no) => fetch('https://example.com', { mode: 'no-cors' }).then(yes, no)),
+        fetch: await tryTo((yes, no) => fetch('https://example.com', { mode: 'no-cors' }).then((r) => (r.ok ? yes() : no()), no)),
         address: await tryTo((yes, no) => fetch('https://1.1.1.1', { mode: 'no-cors' }).then(yes, no)),
         image: await image('https://www.google.com/favicon.ico?' + Math.random()),
         socket: await tryTo((yes, no) => { const s = new WebSocket('wss://echo.websocket.org'); s.onopen = yes; s.onerror = no }),
       }
     })()`;
-    const none = { fetch: false, address: false, image: false, socket: false };
-    check('requests from the page', await current.run(tries), none);
+    const got = await current.run(tries);
+    check('image and socket', [got.image, got.socket], [false, false]);
+    check('answers from outside', fromOutside(), []);
+    check('refused by the page itself', await current.run('window.refusedByPolicy'), 0);
     problems.length = 0;
     const remote = powershell(`$all = Get-CimInstance Win32_Process
       $ids = @(${current.app.pid})

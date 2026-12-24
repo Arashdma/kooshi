@@ -4,6 +4,7 @@ import type * as Real from '../platform/storage';
 
 export const isApp = false;
 export const isWindowsApp = false;
+export const isAndroidApp = false;
 export const DEVICE = 'مک';
 export const loadState: typeof Real.loadState = () => ({
   state: { ...demoState(), demo: false },

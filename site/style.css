@@ -205,8 +205,9 @@ p {
   fill: currentColor;
 }
 /* Without the script both systems are shown. */
-[data-system='mac'] .for-windows,
-[data-system='windows'] .for-mac {
+[data-system='mac'] :is(.for-windows, .for-android, .not-mac),
+[data-system='windows'] :is(.for-mac, .for-android, .not-windows),
+[data-system='android'] :is(.for-mac, .for-windows, .not-android) {
   display: none;
 }
 .other {
@@ -853,6 +854,9 @@ footer a {
 @media (max-width: 760px) {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .systems button {
+    padding: 0 16px;
   }
   .banks ul {
     gap: 10px;

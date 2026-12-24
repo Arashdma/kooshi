@@ -9,3 +9,6 @@ tests/local/
 # .NET
 bin/
 obj/
+
+# Gradle
+.gradle/

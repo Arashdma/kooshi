@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
+  CalendarSync,
   DatabaseBackup,
   Mail,
   MessageCircleQuestionMark,
@@ -8,16 +9,22 @@ import {
 } from 'lucide-react';
 import { Button, buttonClass } from '../../components/Button';
 import { DEVICE } from '../../platform/storage';
+import type { Update } from '../../app/use-app-state';
+import type { AppState } from '../../domain/types';
 import { Credits } from './Credits';
 import { LINKS } from './links';
+import { Routine } from './Routine';
 
 interface Props {
+  state: AppState;
+  update: Update;
   onBackup: () => void;
   onRestore: () => void;
   onAskAgain: () => void;
   onClear: () => void;
 }
-export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props) {
+export function SettingsPage({ state, update, onBackup, onRestore, onAskAgain, onClear }: Props) {
+  const [isOpen, setIsOpen] = useState(false);
   return (
     <div className="flex min-h-[calc(100vh-100px)] flex-col">
       <h1 className="mb-6 text-2xl font-extrabold">تنظیمات</h1>
@@ -29,6 +36,16 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
         >
           <Button variant="outline" onClick={onAskAgain}>
             دوباره بپرس
+          </Button>
+        </Setting>
+        <Setting
+          icon={CalendarSync}
+          title="روتین مالیت"
+          detail="هرچی بیشتر بدونم، کمتر می‌پرسم."
+          more={isOpen && <Routine state={state} update={update} />}
+        >
+          <Button variant="outline" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+            {isOpen ? 'جمعش کن' : 'بذار بگم'}
           </Button>
         </Setting>
         <Setting
@@ -72,18 +89,23 @@ interface SettingProps {
   title: string;
   detail: string;
   children: ReactNode;
+  /** Opens under the row. */
+  more?: ReactNode;
 }
-function Setting({ icon: Icon, title, detail, children }: SettingProps) {
+function Setting({ icon: Icon, title, detail, children, more }: SettingProps) {
   return (
-    <li className="flex flex-wrap items-center gap-4 py-5">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-hover">
-        <Icon className="size-[21px]" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="font-semibold">{title}</h2>
-        <p className="text-sm text-muted">{detail}</p>
+    <li>
+      <div className="flex flex-wrap items-center gap-4 py-5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-hover">
+          <Icon className="size-[21px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">{title}</h2>
+          <p className="text-sm text-muted">{detail}</p>
+        </div>
+        <div className="flex w-full gap-2 ps-15 sm:w-auto sm:ps-0">{children}</div>
       </div>
-      <div className="flex gap-2">{children}</div>
+      {more}
     </li>
   );
 }

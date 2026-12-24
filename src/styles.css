@@ -37,7 +37,13 @@
   --color-danger: var(--danger);
   --shadow-overlay: var(--shadow-overlay);
   --font-sans: 'Estedad Variable', system-ui, sans-serif;
+  --animate-sheet: sheet 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   --animate-rise: rise 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sheet {
+  from {
+    transform: translateY(100%);
+  }
 }
 @keyframes rise {
   from {
@@ -81,6 +87,18 @@
     border: 1px solid var(--line);
     border-radius: 20px;
     background: var(--surface);
+  }
+  /* The bar at the bottom of a phone: what scrolls behind it shines through. */
+  .glass {
+    @media (width < 48rem) {
+      border: 1px solid #ffffff1f;
+      background: #1c1c1ab8;
+      box-shadow:
+        inset 0 1px 0 #ffffff1a,
+        0 12px 32px -10px #000c;
+      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      backdrop-filter: blur(18px) saturate(1.6);
+    }
   }
   .field {
     height: 44px;

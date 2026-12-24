@@ -25,6 +25,7 @@ export const emptyState = (): AppState => ({
   overrides: {},
   manual: [],
   ownAccounts: [],
+  ownCards: [],
   ownerName: '',
   categoryNames: {},
   profile: {},
@@ -47,6 +48,9 @@ export function parseState(value: unknown): AppState {
     manual: Array.isArray(raw.manual) ? raw.manual.map(readManual).filter((m) => m !== null) : [],
     ownAccounts: Array.isArray(raw.ownAccounts)
       ? raw.ownAccounts.filter((a) => typeof a === 'string')
+      : [],
+    ownCards: Array.isArray(raw.ownCards)
+      ? raw.ownCards.filter((c) => typeof c === 'string' && /^\d{16}$/.test(c))
       : [],
     ownerName: text(raw.ownerName),
     categoryNames: readRecord(raw.categoryNames, (name, id) =>
@@ -90,6 +94,7 @@ function readOverride(value: unknown): Override | null {
   const override: Override = { category: value.category, name: text(value.name) };
   if (isMonth(value.month)) override.month = value.month;
   if (value.onlyThis === true) override.onlyThis = true;
+  if (value.certain === true) override.certain = true;
   return override;
 }
 function readTransaction(value: unknown): Transaction | null {
@@ -132,6 +137,10 @@ const readProfile = (raw: Raw): Profile => ({
   sendsTo: oneOf(raw.sendsTo, ['family', 'savings', 'nobody']),
   paidBy: oneOf(raw.paidBy, ['friends', 'customers', 'employer']),
   onTheWay: oneOf(raw.onTheWay, ['groceries', 'eatingOut', 'nothing']),
+  rentAt: oneOf(raw.rentAt, ['turn', 'middle']),
+  otherIncome: oneOf(raw.otherIncome, ['fixed', 'none']),
+  cash: oneOf(raw.cash, ['written', 'spent']),
+  lunch: oneOf(raw.lunch, ['out', 'brought']),
 });
 
 /* ------------------------------ Older versions --------------------------- */
