@@ -218,32 +218,38 @@ p {
   background: var(--bg);
   box-shadow: 0 50px 120px -40px #000;
 }
-/* The three buttons of a Mac window. */
-.window::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: 14px;
-  left: 14px;
-  width: 11px;
-  aspect-ratio: 1;
+/* The title bar of a Mac window: name on the right, three buttons on the left. */
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 15px;
+}
+.title b {
+  font-weight: 650;
+}
+.title i {
+  width: 12px;
+  height: 12px;
+  margin-right: auto;
   border-radius: 50%;
   background: #ed6a5e;
   box-shadow:
-    18px 0 #f5bf4f,
-    36px 0 #61c554;
+    20px 0 #f5bf4f,
+    40px 0 #61c554;
 }
 .app {
   width: min(1180px, calc(100% - 36px));
   margin: 0 auto;
 }
-.app .window {
-  padding-top: 38px;
-}
 .film {
   position: relative;
   width: min(1180px, calc(100% - 36px));
-  margin: 0 auto clamp(56px, 9vh, 96px);
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid #ffffff1f;
   border-radius: 18px;
@@ -295,7 +301,7 @@ p {
 .story {
   max-width: 900px;
   margin: 0 auto;
-  padding: clamp(110px, 24vh, 220px) 22px;
+  padding: clamp(80px, 16vh, 150px) 22px clamp(70px, 13vh, 120px);
 }
 .story p:first-child {
   font-size: clamp(34px, 6.4vw, 76px);
