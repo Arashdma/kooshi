@@ -5,7 +5,6 @@ interface Option<T extends string> {
   value: T;
   label: string;
   icon?: LucideIcon;
-  color?: string;
   /** A divider is drawn where the group changes. */
   group?: string;
 }
@@ -123,9 +122,7 @@ export function Select<T extends string>({
         className="field flex items-center gap-2.5 text-start font-medium hover:border-ink"
         onClick={() => (isOpen ? close() : open())}
       >
-        {SelectedIcon && (
-          <SelectedIcon className="size-[18px] shrink-0" style={{ color: selected.color }} />
-        )}
+        {SelectedIcon && <SelectedIcon className="size-[18px] shrink-0" />}
         <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
         <ChevronDown
           className={`size-4 shrink-0 text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -159,9 +156,7 @@ export function Select<T extends string>({
                     onClick={() => choose(index)}
                     className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm data-active:bg-hover ${isSelected ? 'font-semibold' : ''}`}
                   >
-                    {Icon && (
-                      <Icon className="size-[18px] shrink-0" style={{ color: option.color }} />
-                    )}
+                    {Icon && <Icon className="size-[18px] shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
                     {isSelected && <Check className="size-4 shrink-0" strokeWidth={2.5} />}
                   </div>

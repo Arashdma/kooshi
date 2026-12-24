@@ -1,18 +1,5 @@
 import type { Persona, Profile } from '../../domain/types';
 
-export const BACKGROUNDS = {
-  sky: 'linear-gradient(#e6f5ff, #bfe3fb)',
-  mint: 'linear-gradient(#dff9f0, #aee8d5)',
-  lavender: 'linear-gradient(#efecff, #cfc7ff)',
-  pink: 'linear-gradient(#ffeaf1, #ffc6d9)',
-  aqua: 'linear-gradient(#dcf7fb, #a6e3ee)',
-  lilac: 'linear-gradient(#fbeaff, #e8c3f6)',
-  lime: 'linear-gradient(#f3fadb, #d2ec9a)',
-  coral: 'linear-gradient(#ffe8e6, #ffc0bd)',
-  rose: 'linear-gradient(#ffe6f3, #ffbade)',
-};
-export type Background = keyof typeof BACKGROUNDS;
-
 export interface Answer {
   text: string;
   /** What Kooshi says after eating the answer. */
@@ -24,7 +11,6 @@ export interface Answer {
 }
 interface Question {
   text: string;
-  background: Background;
   answers: Answer[];
   /** Only asked when this holds for the answers so far. */
   when?: (profile: Profile) => boolean;
@@ -35,7 +21,6 @@ const commutes = (profile: Profile) => profile.day === 'commute';
 export const QUESTIONS: Question[] = [
   {
     text: 'حقوقت میاد، حرکت اولت چیه؟',
-    background: 'mint',
     answers: [
       { text: 'قبض و قسط، خلاص', reply: 'چه آدم حسابی‌ای!', persona: 'saver' },
       { text: 'شام مهمون من!', reply: 'منم هستم؟', persona: 'host' },
@@ -44,7 +29,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'شب کجا می‌خوابی؟',
-    background: 'lilac',
     answers: [
       { text: 'خونه‌ی مامان‌اینا', reply: 'غذای مامان، مفتی!', profile: { living: 'family' } },
       { text: 'مستأجرم', reply: 'دهن صاحب‌خونه سرویس!', profile: { living: 'rent' } },
@@ -53,7 +37,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'یه چیزی نصف قیمت شده!',
-    background: 'lavender',
     answers: [
       { text: 'لازم ندارم، رد شو', reply: 'چه اراده‌ای!', persona: 'saver' },
       { text: 'دو تا بده!', reply: 'حالا چی هست؟', persona: 'shopper' },
@@ -62,7 +45,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'روزات چه شکلیه؟',
-    background: 'aqua',
     answers: [
       { text: 'صبح می‌رم، عصر میام', reply: 'کله‌ی سحر؟!', profile: { day: 'commute' } },
       { text: 'از خونه کار می‌کنم', reply: 'با پیژامه؟', profile: { day: 'remote' } },
@@ -71,7 +53,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'کی می‌رسی خونه؟',
-    background: 'sky',
     when: commutes,
     answers: [
       { text: 'پنج اینا', reply: 'هنوز آفتابه!', profile: { homeAt: 17 } },
@@ -81,7 +62,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'سر راه چی می‌خری؟',
-    background: 'lime',
     when: commutes,
     answers: [
       { text: 'نون و ماست و اینا', reply: 'ماستش پرچرب باشه.', profile: { onTheWay: 'groceries' } },
@@ -91,7 +71,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'الان چقدر تو حسابته؟',
-    background: 'pink',
     answers: [
       { text: 'تا ریالش رو می‌دونم', reply: 'ترسناکی!', persona: 'saver' },
       { text: 'یه حدودی می‌دونم', reply: 'حدودِ چند تا کفش؟', persona: 'shopper' },
@@ -100,7 +79,6 @@ export const QUESTIONS: Question[] = [
   },
   {
     text: 'بیستمِ ماه وضعت چطوره؟',
-    background: 'mint',
     answers: [
       { text: 'هنوز پول دارم', reply: 'یه قرضی می‌دی؟', persona: 'saver' },
       { text: 'خوش‌تیپم ولی پول ندارم', reply: 'ارزشش رو داشت.', persona: 'shopper' },
@@ -109,25 +87,19 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export const PERSONAS: Record<
-  Persona,
-  { title: string; description: string; background: Background }
-> = {
+export const PERSONAS: Record<Persona, { title: string; description: string }> = {
   saver: {
     title: 'تو یه گاوصندوقی!',
     description: 'پول میاد تو، بیرون نمیاد.',
-    background: 'lime',
   },
-  host: { title: 'تو یه دست‌ودلبازی!', description: 'دُنگ؟ اون دیگه چیه؟', background: 'coral' },
+  host: { title: 'تو یه دست‌ودلبازی!', description: 'دُنگ؟ اون دیگه چیه؟' },
   shopper: {
     title: 'تو یه سبدپُرکنی!',
     description: 'تخفیف داشت، خریدم!',
-    background: 'rose',
   },
   blindfold: {
     title: 'تو یه چشم‌بسته‌ای!',
     description: 'نبینم، پس خرج نشده.',
-    background: 'lavender',
   },
 };
 

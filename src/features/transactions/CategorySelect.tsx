@@ -1,4 +1,4 @@
-import { CATEGORY_STYLE } from '../../components/category-style';
+import { CATEGORY_ICONS } from '../../components/category-icons';
 import { Select } from '../../components/Select';
 import { ALL_CATEGORIES, categoryName } from '../../domain/categories';
 import { isSpending } from '../../domain/report';
@@ -14,7 +14,7 @@ export function CategorySelect({ state, value, onChange }: Props) {
     value: id,
     label: categoryName(id, state),
     group: isSpending(id) ? 'spending' : 'movement',
-    ...CATEGORY_STYLE[id],
+    icon: CATEGORY_ICONS[id],
   }));
   return (
     <div>

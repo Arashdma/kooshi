@@ -33,7 +33,7 @@ export const emptyState = (): AppState => ({
   demo: false,
 });
 
-/** Throws when the value is not a KOOSH? file. Anything unknown inside a valid file is dropped. */
+/** Throws when the value is not a Kooshi file. Anything unknown inside a valid file is dropped. */
 export function parseState(value: unknown): AppState {
   if (!isObject(value)) throw new Error('not a state file');
   const raw = 'version' in value ? value : upgradeFromV2(value);

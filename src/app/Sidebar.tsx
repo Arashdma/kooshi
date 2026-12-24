@@ -29,7 +29,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
   return (
     <aside className="flex shrink-0 flex-col gap-4 border-line p-4 pt-9 md:sticky md:top-0 md:h-screen md:w-60 md:border-e md:pb-5">
       <h1 className="px-3">
-        <Logo className="h-11 text-amber" />
+        <Logo />
       </h1>
       <nav className="flex gap-1 md:flex-col">
         {VIEWS.map(({ id, label, icon: Icon }) => (
@@ -38,19 +38,19 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
             type="button"
             aria-current={view === id ? 'page' : undefined}
             onClick={() => onView(id)}
-            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 whitespace-nowrap transition-colors md:flex-none md:justify-start md:gap-2.5 md:px-3 ${view === id ? 'bg-amber-soft font-bold' : 'text-muted hover:bg-hover hover:text-ink'}`}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 whitespace-nowrap transition-colors md:flex-none md:justify-start md:gap-2.5 md:px-3 ${view === id ? 'bg-hover font-semibold' : 'text-muted hover:bg-hover hover:text-ink'}`}
           >
             <Icon className="hidden size-[19px] sm:block" />
             {label}
             {id === 'identify' && unknownCount > 0 && (
-              <span className="rounded-full bg-amber px-2 text-xs leading-5 font-bold text-[#1f2b2a] md:ms-auto">
+              <span className="rounded-full bg-amber px-2 text-xs leading-5 font-bold text-canvas md:ms-auto">
                 {formatNumber(unknownCount)}
               </span>
             )}
           </button>
         ))}
       </nav>
-      <Button className="md:mt-auto" onClick={onAddFile} disabled={isReading}>
+      <Button variant="plain" className="md:mt-auto" onClick={onAddFile} disabled={isReading}>
         <FilePlus2 />
         {isReading ? 'دارم می‌خونم…' : 'صورت‌حساب جدید'}
       </Button>

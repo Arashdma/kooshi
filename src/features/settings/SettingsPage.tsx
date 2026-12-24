@@ -60,7 +60,7 @@ function Setting({ icon: Icon, title, detail, action, onRun, isDangerous }: Sett
   return (
     <li className="flex items-center gap-4 py-5">
       <span
-        className={`grid size-11 shrink-0 place-items-center rounded-xl ${isDangerous ? 'bg-danger/10 text-danger' : 'bg-amber-soft'}`}
+        className={`grid size-11 shrink-0 place-items-center rounded-xl ${isDangerous ? 'bg-danger/10 text-danger' : 'bg-hover'}`}
       >
         <Icon className="size-[21px]" />
       </span>

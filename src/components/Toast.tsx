@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {toast.onUndo && (
               <button
                 type="button"
-                className="min-h-9 rounded-xl px-3 font-semibold text-amber hover:bg-white/10 dark:text-[#8a5200]"
+                className="min-h-9 rounded-xl px-3 font-semibold hover:bg-canvas/10"
                 onClick={() => {
                   toast.onUndo?.();
                   setToast(null);

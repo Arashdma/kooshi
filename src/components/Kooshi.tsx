@@ -1,194 +1,141 @@
-import { useEffect, useId, useRef, type Ref } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import type { Persona } from '../domain/types';
 
 export type Mood = 'idle' | 'open' | 'chew' | 'wow' | 'happy';
 
-/** Mouth shape, relative to the body radius: half width, upper lip, lower lip, vertical centre. */
-interface Mouth {
-  width: number;
-  upper: number;
-  lower: number;
-  y: number;
+/** Sizes in SVG units. `upper` and `lower` are how far the lips and lids are from their centre line. */
+interface Face {
+  mouthWidth: number;
+  mouthUpper: number;
+  mouthLower: number;
+  eyeUpper: number;
+  eyeLower: number;
+  pupil: number;
 }
-const MOUTHS: Record<Mood, Mouth> = {
-  idle: { width: 0.4, upper: -0.05, lower: 0.3, y: -0.16 },
-  open: { width: 0.5, upper: 0.46, lower: 0.5, y: -0.14 },
-  chew: { width: 0.3, upper: 0.02, lower: 0.11, y: -0.24 },
-  wow: { width: 0.16, upper: 0.15, lower: 0.18, y: -0.24 },
-  happy: { width: 0.52, upper: -0.03, lower: 0.46, y: -0.1 },
+const EYE = { y: 64, left: 88, right: 212, radius: 57 };
+const MOUTH_Y = 190;
+const FACES: Record<Mood, Face> = {
+  // At rest there is no mouth at all: just two eyes looking for the money.
+  idle: { mouthWidth: 0, mouthUpper: 0, mouthLower: 0, eyeUpper: 57, eyeLower: 57, pupil: 26 },
+  open: { mouthWidth: 84, mouthUpper: 48, mouthLower: 52, eyeUpper: 60, eyeLower: 60, pupil: 23 },
+  chew: { mouthWidth: 36, mouthUpper: 9, mouthLower: 11, eyeUpper: 46, eyeLower: 40, pupil: 26 },
+  wow: { mouthWidth: 19, mouthUpper: 20, mouthLower: 22, eyeUpper: 61, eyeLower: 61, pupil: 18 },
+  happy: { mouthWidth: 60, mouthUpper: -6, mouthLower: 42, eyeUpper: 57, eyeLower: 26, pupil: 26 },
 };
-const MOUTH_KEYS = ['width', 'upper', 'lower', 'y'] as const;
-/** How hard the body bounces when the mood changes. */
-const BOUNCE: Record<Mood, number> = { idle: 0, open: 1.1, chew: -1.7, happy: 2.2, wow: 1.4 };
-const BODY = { x: 150, y: 146, radius: 104 };
-const MOUTH_POINTS = 56;
+const FACE_KEYS = Object.keys(FACES.idle) as (keyof Face)[];
+/** How hard the eyes jump when the mood changes. */
+const BOUNCE: Record<Mood, number> = { idle: 0, open: 1.1, chew: -1.7, happy: 2, wow: 1.4 };
+const POINTS = 48;
+/** After this long without the pointer moving, the eyes start searching on their own. */
+const WANDER_AFTER = 2500;
 
-function mouthPath({ width, upper, lower, y }: Mouth): string {
-  const points = Array.from({ length: MOUTH_POINTS }, (_, i) => {
-    const angle = (i / MOUTH_POINTS) * Math.PI * 2;
+/** A closed shape whose upper and lower halves have their own height; negative bends it inwards. */
+function lens(x: number, y: number, width: number, upper: number, lower: number, square = 1) {
+  const points = Array.from({ length: POINTS }, (_, i) => {
+    const angle = (i / POINTS) * Math.PI * 2;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const px = BODY.x + width * Math.sign(cos) * Math.abs(cos) ** 0.85 * BODY.radius;
-    const py = BODY.y - (y + (sin > 0 ? upper : lower) * sin) * BODY.radius;
+    const px = x + width * Math.sign(cos) * Math.abs(cos) ** square;
+    const py = y - (sin > 0 ? upper : lower) * sin;
     return `${px.toFixed(1)} ${py.toFixed(1)}`;
   });
   return `M${points.join('L')}Z`;
 }
+const mouthPath = (f: Face) => lens(150, MOUTH_Y, f.mouthWidth, f.mouthUpper, f.mouthLower, 0.85);
+const eyePath = (x: number, f: Face) => lens(x, EYE.y, EYE.radius, f.eyeUpper, f.eyeLower);
 
 interface Props {
   mood?: Mood;
-  /** Dresses Kooshi up for the onboarding result. */
-  costume?: Persona;
+  /** Changes the pupils for the onboarding result. */
+  persona?: Persona;
   height: number | string;
+  /** For small sizes: leaves out the room for the mouth. */
+  eyesOnly?: boolean;
   mouthRef?: Ref<SVGPathElement>;
 }
 
-/** The mascot: a round coin eater whose curl is a question mark. Its eyes follow the pointer. */
-export function Kooshi({ mood = 'idle', costume, height, mouthRef }: Props) {
+/** The mascot: two eyes in the dark, and a mouth when there is something to eat. */
+export function Kooshi({ mood = 'idle', persona, height, eyesOnly, mouthRef }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const moodRef = useRef(mood);
   const bounce = useRef(0);
   const id = useId().replace(/\W/g, '');
+  const isAsleep = persona === 'blindfold';
 
   useEffect(() => {
     if (moodRef.current !== mood) bounce.current = BOUNCE[mood];
     moodRef.current = mood;
   }, [mood]);
-  useEffect(() => animate(svg.current!, moodRef, bounce), [costume]);
+  useEffect(() => animate(svg.current!, moodRef, bounce, isAsleep), [isAsleep]);
 
-  const hasHat = costume === 'saver' || costume === 'host';
-  const mouth = mouthPath(MOUTHS[mood]);
+  const face = FACES[mood];
   return (
     <svg
       ref={svg}
-      viewBox="0 -24 300 314"
+      viewBox={eyesOnly ? '28 4 244 120' : '20 0 260 240'}
       role="img"
       aria-label="کوشی"
       style={{ height, width: 'auto', overflow: 'visible' }}
     >
-      <defs>
-        <clipPath id={`${id}-body`}>
-          <circle cx="150" cy="146" r="104" />
-        </clipPath>
-        <clipPath id={`${id}-mouth`}>
-          <path data-part="mouth" d={mouth} />
-        </clipPath>
-      </defs>
-      <ellipse data-part="shadow" cx="150" cy="276" rx="70" ry="9" fill="#23302f" opacity=".14" />
       <g data-part="body">
-        <g fill="#f2991c">
-          <rect x="103" y="232" width="36" height="42" rx="18" />
-          <rect x="161" y="232" width="36" height="42" rx="18" />
-        </g>
-        {!hasHat && (
-          <g data-part="curl">
-            <path
-              d="M150 48 C150 30 172 27 171 9 C170 -10 141 -13 134 6"
-              fill="none"
-              stroke="#f2991c"
-              strokeWidth="15"
-              strokeLinecap="round"
-            />
-          </g>
-        )}
-        <circle cx="150" cy="146" r="104" fill="#f2991c" />
-        <circle cx="150" cy="132" r="104" fill="#ffbf3f" clipPath={`url(#${id}-body)`} />
-        <g fill="#ff9a4a" opacity=".75">
-          <ellipse cx="78" cy="152" rx="15" ry="10" />
-          <ellipse cx="222" cy="152" rx="15" ry="10" />
-        </g>
-        <path ref={mouthRef} data-part="mouth" d={mouth} fill="#6b2136" />
-        <g clipPath={`url(#${id}-mouth)`}>
-          <ellipse data-part="tongue" cx="150" cy="190" rx="33" ry="24" fill="#ff7d92" />
-        </g>
-        {[112, 188].map((x) => (
-          <g key={x} data-part="eye" style={{ transformOrigin: `${x}px 100px` }}>
-            <circle cx={x} cy="100" r="31" fill="#fff" />
-            <g data-part="pupil">
-              <circle cx={x} cy="100" r="17" fill="#2b2238" />
-              <circle cx={x + 6} cy="93" r="6" fill="#fff" />
+        {[EYE.left, EYE.right].map((x) => (
+          <g key={x}>
+            <clipPath id={`${id}-${x}`}>
+              <path data-eye={x} d={eyePath(x, face)} />
+            </clipPath>
+            <path data-eye={x} d={eyePath(x, face)} fill="#fff" />
+            <g clipPath={`url(#${id}-${x})`}>
+              <g data-part="pupil" data-x={x} transform={`translate(${x - 18} ${EYE.y + 14})`}>
+                {persona ? PUPILS[persona] : <circle r="26" fill={INK} />}
+              </g>
             </g>
           </g>
         ))}
-        {costume && <Costume persona={costume} bodyClip={`url(#${id}-body)`} />}
+        {!eyesOnly && <path ref={mouthRef} data-part="mouth" d={mouthPath(face)} fill="#fff" />}
       </g>
     </svg>
   );
 }
 
-function Costume({ persona, bodyClip }: { persona: Persona; bodyClip: string }) {
-  switch (persona) {
-    case 'blindfold':
-      return (
-        <>
-          <path d="M46 92H254V110H46Z" fill="#5c55c4" clipPath={bodyClip} />
-          <path
-            d="M112 64H188C216 64 228 80 226 102C224 126 204 136 184 132C168 129 162 118 150 118C138 118 132 129 116 132C96 136 76 126 74 102C72 80 84 64 112 64Z"
-            fill="#7a72e6"
-          />
-          <path
-            d="M96 100q15 13 30 0M174 100q15 13 30 0"
-            fill="none"
-            stroke="#fff"
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
-        </>
-      );
-    case 'host':
-      return (
-        <g transform="rotate(9 160 50)">
-          <path d="M112 54L160 -42L208 54Q160 72 112 54Z" fill="#ff6f8b" />
-          <path d="M160 -42L208 54Q190 61 170 63Z" fill="#ea4f70" />
-          <path d="M136 8Q160 20 182 4L191 21Q160 40 126 27Z" fill="#fff" opacity=".9" />
-          <circle cx="160" cy="-42" r="15" fill="#6fd3c0" />
-        </g>
-      );
-    case 'saver':
-      return (
-        <>
-          <path d="M96 56L86 -8L122 20L150 -26L178 20L214 -8L204 56Q150 74 96 56Z" fill="#ffe27a" />
-          <path d="M99 44Q150 62 201 44L204 56Q150 74 96 56Z" fill="#f5c22f" />
-          <circle cx="150" cy="32" r="9" fill="#ff6f8b" />
-        </>
-      );
-    case 'shopper':
-      return (
-        <g transform="translate(222 196)">
-          <path
-            d="M16 14V4a14 14 0 0 1 28 0V14"
-            fill="none"
-            stroke="#c93a6b"
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
-          <path d="M4 12H56L62 78H-2Z" fill="#ff7fae" />
-          <path d="M46 12H56L62 78H46Z" fill="#ee5f95" />
-        </g>
-      );
-  }
-}
+const INK = '#0f0f0e';
+/** Drawn around 0,0 and as large as the usual pupil. */
+const PUPILS: Record<Persona, ReactNode> = {
+  // A keyhole: this one is a safe.
+  saver: <path d="M0-28a17 17 0 0 1 9 31.4L16 28H-16L-9 3.4A17 17 0 0 1 0-28Z" fill={INK} />,
+  host: (
+    <path
+      d="M0 27C-12 17-30 5-30-10-30-20-22-27-14-27-7-27-2-23 0-18 2-23 7-27 14-27 22-27 30-20 30-10 30 5 12 17 0 27Z"
+      fill={INK}
+    />
+  ),
+  shopper: (
+    <g fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round">
+      <path d="M17-23L-17 23" />
+      <circle cx="-17" cy="-15" r="8.5" />
+      <circle cx="17" cy="15" r="8.5" />
+    </g>
+  ),
+  blindfold: null,
+};
 
-/** Springs for the mouth and the bouncing body, written straight to the SVG on every frame. */
+/** Springs for the face, written straight to the SVG on every frame. */
 function animate(
   svg: SVGSVGElement,
   mood: { current: Mood },
   bounce: { current: number },
+  isAsleep: boolean,
 ): () => void {
-  const parts = (name: string) => [...svg.querySelectorAll<SVGElement>(`[data-part="${name}"]`)];
-  const mouths = parts('mouth');
-  const eyes = parts('eye');
-  const pupils = parts('pupil');
-  const [tongue] = parts('tongue');
-  const [body] = parts('body');
-  const [shadow] = parts('shadow');
-  const curl = parts('curl').at(0);
+  const eyes = [...svg.querySelectorAll<SVGPathElement>('[data-eye]')];
+  const pupils = [...svg.querySelectorAll<SVGGElement>('[data-part="pupil"]')];
+  const body = svg.querySelector('[data-part="body"]')!;
+  const mouth = svg.querySelector('[data-part="mouth"]');
+  const hasShapes = !pupils[0].querySelector('circle:only-child');
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const mouth = { ...MOUTHS[mood.current] };
-  const speed: Mouth = { width: 0, upper: 0, lower: 0, y: 0 };
-  const pointer = { x: innerWidth / 2, y: innerHeight };
-  const look = { x: 0, y: 0 };
+  const face = { ...FACES[mood.current] };
+  const speed = Object.fromEntries(FACE_KEYS.map((key) => [key, 0])) as unknown as Face;
+  const pointer = { x: 0, y: 0, movedAt: -Infinity };
+  const look = { x: -0.7, y: 0.6 };
   let stretch = 0;
   let stretchSpeed = 0;
   const start = performance.now();
@@ -198,54 +145,81 @@ function animate(
   const onPointer = (event: PointerEvent) => {
     pointer.x = event.clientX;
     pointer.y = event.clientY;
+    pointer.movedAt = performance.now();
+  };
+  /** Where to look, at most 1 away from the centre. */
+  const target = (now: number) => {
+    if (now - pointer.movedAt > WANDER_AFTER) {
+      const spots = [
+        [-0.75, 0.55],
+        [0.8, 0.5],
+        [0.7, -0.4],
+        [-0.8, -0.1],
+      ];
+      const [x, y] = isCalm
+        ? spots[0]
+        : spots[Math.floor(Math.max(0, now - start) / 1700) % spots.length];
+      return { x, y };
+    }
+    const box = svg.getBoundingClientRect();
+    const x = (pointer.x - box.x - box.width / 2) / 220;
+    const y = (pointer.y - box.y - box.height * 0.3) / 220;
+    const distance = Math.max(1, Math.hypot(x, y));
+    return { x: x / distance, y: y / distance };
   };
   const draw = (now: number) => {
     const dt = Math.min(0.033, (now - previous) / 1000);
     const time = (now - start) / 1000;
     previous = now;
 
-    const target = MOUTHS[mood.current];
-    for (const key of MOUTH_KEYS) {
-      if (isCalm) mouth[key] = target[key];
+    const goal = FACES[mood.current];
+    for (const key of FACE_KEYS) {
+      if (isCalm) face[key] = goal[key];
       else {
-        speed[key] += ((target[key] - mouth[key]) * 230 - speed[key] * 19) * dt;
-        mouth[key] += speed[key] * dt;
+        speed[key] += ((goal[key] - face[key]) * 230 - speed[key] * 20) * dt;
+        face[key] += speed[key] * dt;
       }
     }
-    const shape = { ...mouth };
+    const shape = { ...face };
+    // The spring overshoots, and a mouth of less than nothing would show as a sliver.
+    if (mood.current === 'idle' && face.mouthWidth < 3) shape.mouthWidth = 0;
     if (mood.current === 'chew' && !isCalm) {
-      shape.lower += 0.07 * Math.sin(time * 19);
-      shape.width += 0.05 * Math.cos(time * 19);
+      shape.mouthLower += 7 * Math.sin(time * 19);
+      shape.mouthWidth += 6 * Math.cos(time * 19);
     }
-    const path = mouthPath(shape);
-    mouths.forEach((m) => m.setAttribute('d', path));
-    tongue.setAttribute('cy', String(149 - (shape.y - shape.lower) * BODY.radius));
+    if (hasShapes) shape.eyeLower = Math.max(shape.eyeLower, 44);
+    if (isAsleep) {
+      shape.eyeUpper = -8;
+      shape.eyeLower = 19;
+    } else if (!isCalm && time % 4.2 > 4.05) {
+      shape.eyeUpper = 4;
+      shape.eyeLower = 4;
+    }
+    eyes.forEach((eye) => eye.setAttribute('d', eyePath(Number(eye.dataset.eye), shape)));
+    mouth?.setAttribute('d', mouthPath(shape));
 
     if (bounce.current && !isCalm) stretchSpeed = bounce.current;
     bounce.current = 0;
     stretchSpeed += (-stretch * 170 - stretchSpeed * 11) * dt;
     stretch += stretchSpeed * dt;
-    const breath = isCalm ? 0 : Math.sin(time * 2.1);
-    const height = stretch + breath * 0.012;
     body.setAttribute(
       'transform',
-      `translate(150 270) scale(${1 - height * 0.7} ${1 + height}) translate(-150 -270)`,
+      `translate(150 120) scale(${1 - stretch * 0.6} ${1 + stretch}) translate(-150 -120)`,
     );
-    shadow.setAttribute('rx', String(70 * (1 - height)));
 
-    const box = svg.getBoundingClientRect();
-    const dx = (pointer.x - box.x - box.width / 2) / 260;
-    const dy = (pointer.y - box.y - box.height * 0.4) / 260;
-    const distance = Math.max(1, Math.hypot(dx, dy));
-    look.x += (dx / distance - look.x) * 0.14;
-    look.y += (dy / distance - look.y) * 0.14;
-    const isBlinking = !isCalm && time % 4.2 > 4.05;
-    eyes.forEach((eye) => (eye.style.transform = `scaleY(${isBlinking ? 0.08 : 1})`));
+    const { x, y } = target(now);
+    const ease = isCalm ? 1 : 1 - Math.exp(-dt * 11);
+    look.x += (x - look.x) * ease;
+    look.y += (y - look.y) * ease;
+    const reach = (EYE.radius - shape.pupil - 5) * (hasShapes ? 0.35 : 1);
+    // Squinting from below pushes the pupils up so they stay visible.
+    const lift = Math.max(0, EYE.radius - shape.eyeLower) * 0.45;
     pupils.forEach((pupil) =>
-      pupil.setAttribute('transform', `translate(${look.x * 11} ${look.y * 11})`),
+      pupil.setAttribute(
+        'transform',
+        `translate(${Number(pupil.dataset.x) + look.x * reach} ${EYE.y - lift + look.y * reach * (lift ? 0.4 : 1)}) scale(${(shape.pupil / 26) * (hasShapes ? 0.82 : 1)})`,
+      ),
     );
-    curl?.setAttribute('transform', `rotate(${breath * 4 - stretch * 60 + look.x * 7} 150 50)`);
-
     frame = requestAnimationFrame(draw);
   };
 

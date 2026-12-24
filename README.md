@@ -1,8 +1,8 @@
 <div dir="rtl">
 
-<img src="docs/icon.png" width="128" alt="آیکون کوش">
+<img src="docs/icon.png" width="128" alt="آیکون کوشی">
 
-# KOOSH?
+# کوشی
 
 پولم کوش؟
 
@@ -21,9 +21,9 @@
 
 ## نصب
 
-۱. فایل `Koosh.zip` رو از [آخرین نسخه](https://github.com/Arashdma/koosh/releases/latest) بگیر، بازش کن و `Koosh` رو بنداز توی پوشه‌ی Applications.
+۱. فایل `Kooshi.zip` رو از [آخرین نسخه](https://github.com/Arashdma/koosh/releases/latest) بگیر، بازش کن و `Kooshi` رو بنداز توی پوشه‌ی Applications.
 
-۲. بار اول مک هشدار می‌ده، چون برنامه هنوز امضای اپل نداره. هشدار رو ببند، برو به System Settings، بخش Privacy & Security، و پایین صفحه کنار اسم Koosh بزن Open Anyway.
+۲. بار اول مک هشدار می‌ده، چون برنامه هنوز امضای اپل نداره. هشدار رو ببند، برو به System Settings، بخش Privacy & Security، و پایین صفحه کنار اسم Kooshi بزن Open Anyway.
 
 مک با macOS 14.4 یا بالاتر لازمه، چه تراشه‌ی اپل، چه اینتل.
 
@@ -36,7 +36,7 @@ git clone https://github.com/Arashdma/koosh.git
 cd koosh
 npm ci
 npm run mac
-open build/Koosh.app
+open build/Kooshi.app
 ```
 
 ## Development
@@ -46,7 +46,7 @@ open build/Koosh.app
 | `npm run dev`          | Runs the page in a browser                         |
 | `npm test`             | Unit tests, with made-up statements only           |
 | `npm run test:offline` | Proves the Mac app's web view cannot use a network |
-| `npm run mac`          | Builds `build/Koosh.app`                           |
+| `npm run mac`          | Builds `build/Kooshi.app`                          |
 
 ```
 src/domain/     Reading statements, recognising payees, monthly report. No UI, no I/O.
@@ -64,4 +64,4 @@ The look was inspired by [vibefarsi](https://vibefarsi.ir) and [farsify](https:/
 
 ## License
 
-[MIT](LICENSE). Fonts: Estedad and Lalezar, under the SIL Open Font License.
+[MIT](LICENSE). Font: Estedad, under the SIL Open Font License.

@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 webView = try await OfflineWebView.make()
                 showPage()
             } catch {
-                showAlert("KOOSH? باز نشد", "قفل اینترنت فعال نشد، برای همین برنامه اجرا نمی‌شود.")
+                showAlert("کوشی باز نشد", "قفل اینترنت فعال نشد، برای همین برنامه اجرا نمی‌شود.")
                 NSApp.terminate(nil)
             }
         }
@@ -40,16 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        window.title = "KOOSH?"
+        window.title = "کوشی"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 560, height: 560)
-        window.backgroundColor = NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return isDark
-                ? NSColor(srgbRed: 0.078, green: 0.102, blue: 0.102, alpha: 1)
-                : NSColor(srgbRed: 0.961, green: 0.965, blue: 0.965, alpha: 1)
-        }
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(srgbRed: 0.059, green: 0.059, blue: 0.055, alpha: 1)
         window.isReleasedWhenClosed = false
         window.center()
         window.setFrameAutosaveName("main")
@@ -119,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let open = item("صورت‌حساب جدید…", #selector(addStatement), "o")
         open.target = self
 
-        add("KOOSH?", [
-            item("درباره‌ی KOOSH?", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        add("کوشی", [
+            item("درباره‌ی کوشی", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
             item("پنهان کردن", #selector(NSApplication.hide(_:)), "h"),
             item("خروج", #selector(NSApplication.terminate(_:)), "q"),

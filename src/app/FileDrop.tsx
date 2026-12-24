@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import { Kooshi } from '../components/Kooshi';
 
 /** Accepts files dropped anywhere in the window. */
 export function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
@@ -28,8 +29,11 @@ export function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
   }, []);
   if (!isOver) return null;
   return (
-    <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-amber bg-canvas/90 font-playful text-4xl">
-      بندازش اینجا!
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-canvas">
+      <div className="flex flex-col items-center gap-8 text-3xl font-bold">
+        <Kooshi mood="open" height={260} />
+        بندازش اینجا!
+      </div>
     </div>
   );
 }

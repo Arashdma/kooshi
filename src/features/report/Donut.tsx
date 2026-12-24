@@ -17,7 +17,7 @@ interface Props {
 
 const SIZE = 240;
 const RADIUS = 94;
-const THICKNESS = 32;
+const THICKNESS = 26;
 const GAP = 2.5;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -27,7 +27,7 @@ export function Donut({ slices, selected, onSelect, title, amount }: Props) {
     (_, i) => slices.slice(0, i).reduce((sum, s) => sum + s.amount, 0) / total,
   );
   return (
-    <div className="relative mx-auto w-full max-w-60">
+    <div className="relative mx-auto mb-8 w-full max-w-60">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" className="-rotate-90">
         {slices.map((slice, i) => {
           const length = Math.max(1, (slice.amount / total) * CIRCUMFERENCE - GAP);
@@ -53,9 +53,7 @@ export function Donut({ slices, selected, onSelect, title, amount }: Props) {
       </svg>
       <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
         <span className="mx-auto max-w-32 text-sm leading-snug text-muted">{title}</span>
-        <span className="text-3xl leading-tight font-extrabold">
-          {formatNumber(amount / 1e7, 2)}
-        </span>
+        <span className="text-3xl leading-tight font-bold">{formatNumber(amount / 1e7, 2)}</span>
         <span className="text-sm text-muted">میلیون تومان</span>
       </div>
     </div>

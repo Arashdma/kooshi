@@ -126,10 +126,11 @@ export function App() {
       <main className="min-w-0 flex-1 p-4 pb-16 md:px-8 md:pt-9">
         <div className="mx-auto max-w-[1080px]">
           {state.demo && (
-            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-soft py-2 ps-5 pe-2">
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line py-2 ps-5 pe-2">
               <span className="flex-1">این‌ها نمونه‌ست.</span>
               <Button
                 size="sm"
+                variant="outline"
                 onClick={() =>
                   update((s) => ({
                     ...emptyState(),

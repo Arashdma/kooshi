@@ -1,10 +1,12 @@
 import type { ComponentProps } from 'react';
 
 const VARIANTS = {
-  primary: 'bg-amber text-[#1f2b2a] font-semibold hover:brightness-105',
-  outline: 'border border-line-strong bg-surface font-medium hover:bg-hover',
-  ghost: 'text-muted font-medium hover:bg-hover hover:text-ink',
-  danger: 'bg-danger text-white font-semibold hover:brightness-110 dark:text-[#1f2b2a]',
+  primary:
+    'bg-amber text-canvas font-semibold hover:brightness-105 disabled:bg-hover disabled:text-muted',
+  plain: 'bg-ink text-canvas font-semibold hover:bg-white disabled:opacity-45',
+  outline: 'border border-line-strong font-medium hover:bg-hover disabled:opacity-45',
+  ghost: 'text-muted font-medium hover:bg-hover hover:text-ink disabled:opacity-45',
+  danger: 'bg-danger text-canvas font-semibold hover:brightness-110 disabled:opacity-45',
 };
 const SIZES = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4', lg: 'h-12 px-7 text-base' };
 
@@ -16,7 +18,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', ...pr
   return (
     <button
       type="button"
-      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl whitespace-nowrap transition active:scale-[.98] disabled:opacity-45 [&_svg]:size-[18px] ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl whitespace-nowrap transition active:scale-[.98] [&_svg]:size-[18px] ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     />
   );

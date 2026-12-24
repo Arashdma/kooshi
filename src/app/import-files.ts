@@ -47,7 +47,7 @@ async function readBackup(file: File): Promise<AppState> {
   try {
     return parseState(JSON.parse(await file.text()));
   } catch {
-    throw new FileError('این فایل نسخه‌ی پشتیبان KOOSH نیست.');
+    throw new FileError('این فایل نسخه‌ی پشتیبان کوشی نیست.');
   }
 }
 

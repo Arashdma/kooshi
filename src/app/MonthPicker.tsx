@@ -22,7 +22,7 @@ export function MonthPicker({ month, months, onChange }: Props) {
     </button>
   );
   return (
-    <div className="flex h-11 items-center rounded-xl border border-line bg-surface px-1">
+    <div className="flex h-11 items-center rounded-xl px-1">
       {step(-1, 'ماه قبل', ChevronRight)}
       <span className="min-w-28 text-center font-semibold" aria-live="polite">
         {formatMonth(month)}

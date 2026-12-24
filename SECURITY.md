@@ -1,6 +1,6 @@
 # Privacy and security
 
-KOOSH? reads bank statements, so it is built to be unable to share them.
+Kooshi reads bank statements, so it is built to be unable to share them.
 
 ## What keeps it offline
 

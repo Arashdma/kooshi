@@ -36,7 +36,7 @@ Task { @MainActor in
     let open = try await requests(from: WKWebView())
     let locked = try await requests(from: OfflineWebView.make())
     print("ordinary web view:", open)
-    print("KOOSH? web view:  ", locked)
+    print("Kooshi web view:  ", locked)
     let isOnline = open.values.contains(true)
     let isLocked = locked.count == 4 && !locked.values.contains(true)
     print(!isOnline ? "INCONCLUSIVE: this Mac is offline" : isLocked ? "PASS" : "FAIL")

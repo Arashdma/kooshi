@@ -2,16 +2,8 @@ import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } fro
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kooshi, type Mood } from '../../components/Kooshi';
 import type { Persona, Profile } from '../../domain/types';
-import { centerOf, Crumbs, FlyingCoin, Wave, type Point } from './effects';
-import {
-  BACKGROUNDS,
-  personaFor,
-  PERSONAS,
-  profileFor,
-  questionsFor,
-  type Answer,
-  type Background,
-} from './questions';
+import { centerOf, Crumbs, FlyingAnswer, type Point } from './effects';
+import { personaFor, PERSONAS, profileFor, questionsFor, type Answer } from './questions';
 
 type Step = 'hello' | 'questions' | 'result' | 'file';
 
@@ -41,7 +33,7 @@ export function Onboarding({
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [reply, setReply] = useState<string | null>(null);
   const [mood, setMood] = useState<Mood>('idle');
-  const [coin, setCoin] = useState<{ from: Point; to: Point } | null>(null);
+  const [bite, setBite] = useState<{ text: string; from: Point; to: Point } | null>(null);
   const [crumbs, setCrumbs] = useState<Point | null>(null);
   const mouth = useRef<SVGPathElement>(null);
   const isMounted = useRef(true);
@@ -83,20 +75,21 @@ export function Onboarding({
     setStep('result');
   };
 
-  /** Kooshi eats the pressed button's coin, says something, and then the next step starts. */
+  /** The pressed answer falls into Kooshi's mouth; Kooshi replies, and then the next step starts. */
   async function eat(event: MouseEvent<HTMLButtonElement>, says: string, then: () => void) {
     if (isEating) return;
     const wait = (ms: number) =>
       new Promise((resolve) => setTimeout(resolve, isCalm ? ms / 2 : ms));
     const from = centerOf(event.currentTarget);
+    const text = event.currentTarget.textContent ?? '';
     setReply('');
     setMood('open');
-    await wait(130);
+    await wait(180);
     if (!isCalm && mouth.current) {
       const to = centerOf(mouth.current);
-      setCoin({ from, to });
-      await wait(500);
-      setCoin(null);
+      setBite({ text, from, to });
+      await wait(520);
+      setBite(null);
       setCrumbs(to);
     }
     setMood('chew');
@@ -122,13 +115,10 @@ export function Onboarding({
     if (isOnFile) return isReading ? 'chew' : error ? 'wow' : 'open';
     return result ? 'happy' : 'idle';
   };
-  const background: Background = question?.background ?? result?.background ?? 'sky';
   const line = speech();
-  const hasHat = result && (persona === 'saver' || persona === 'host');
 
   return (
-    <main className="fixed inset-0 overflow-y-auto text-[#23302f] scheme-light">
-      <Backdrop background={background} mouth={mouth} isCalm={isCalm} />
+    <main className="fixed inset-0 overflow-y-auto bg-canvas">
       <div className="relative flex min-h-full flex-col items-center px-5 py-7">
         <div className="flex h-9 w-full max-w-md shrink-0 items-center gap-5">
           {question && (
@@ -137,7 +127,7 @@ export function Onboarding({
               <button
                 type="button"
                 disabled={isEating}
-                className="min-h-9 font-semibold opacity-65 hover:opacity-100"
+                className="min-h-9 text-muted hover:text-ink"
                 onClick={finishQuestions}
               >
                 رد کن
@@ -147,7 +137,7 @@ export function Onboarding({
           {isOnFile && hasStatements && (
             <button
               type="button"
-              className="ms-auto min-h-9 font-semibold opacity-65 hover:opacity-100"
+              className="ms-auto min-h-9 text-muted hover:text-ink"
               onClick={onDone}
             >
               برگرد
@@ -161,57 +151,56 @@ export function Onboarding({
                 <motion.h1
                   key={line}
                   aria-live="polite"
-                  className="speech"
-                  style={{ transformOrigin: '50% 100%' }}
-                  initial={isCalm ? false : { scale: 0.6, opacity: 0, y: 16 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.1 } }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                  className="text-center text-[32px] leading-snug font-bold text-balance"
+                  initial={isCalm ? false : { opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}
                 >
                   {line}
                 </motion.h1>
               )}
             </AnimatePresence>
           </div>
-          <div className={hasHat ? 'mt-14' : 'mt-6'}>
+          <div className="mt-10">
             <Kooshi
               mood={face()}
-              costume={result && persona}
-              height="clamp(150px, calc(100vh - 480px), 330px)"
+              persona={result && persona}
+              height="clamp(140px, calc(100vh - 500px), 250px)"
               mouthRef={mouth}
             />
           </div>
           <motion.div
             key={isOnFile ? 'file' : step + answers.length}
-            className="mt-7 w-full space-y-3"
+            className="mt-8 w-full space-y-2.5"
             initial={isCalm ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15, type: 'spring', stiffness: 260, damping: 26 }}
           >
             {!isOnFile && step === 'hello' && (
-              <ToyButton
+              <AnswerButton
                 primary
                 disabled={isEating}
                 onClick={(e) => eat(e, 'من نخوردم! بیا با هم بگردیم.', () => setStep('questions'))}
               >
                 آره، کوش؟
-              </ToyButton>
+              </AnswerButton>
             )}
             {question?.answers.map((a) => (
-              <ToyButton
+              <AnswerButton
                 key={a.text}
                 disabled={isEating}
                 onClick={(e) => eat(e, a.reply, () => answer(a))}
               >
                 {a.text}
-              </ToyButton>
+              </AnswerButton>
             ))}
             {result && (
               <>
-                <p className="pb-3 text-center text-xl font-medium">{result.description}</p>
-                <ToyButton primary onClick={() => (hasStatements ? onDone() : setStep('file'))}>
+                <p className="pb-3 text-center text-lg text-muted">{result.description}</p>
+                <AnswerButton primary onClick={() => (hasStatements ? onDone() : setStep('file'))}>
                   خودمم!
-                </ToyButton>
+                </AnswerButton>
                 <QuietButton
                   onClick={() => {
                     setAnswers([]);
@@ -225,64 +214,23 @@ export function Onboarding({
             {isOnFile && (
               <>
                 {error && <p className="text-center font-medium">{error}</p>}
-                <ToyButton primary disabled={isReading} onClick={onPickFile}>
+                <AnswerButton primary disabled={isReading} onClick={onPickFile}>
                   PDF سامان یا بلو
-                </ToyButton>
+                </AnswerButton>
                 {!hasStatements && (
                   <QuietButton disabled={isReading} onClick={onDemo}>
                     فعلاً با نمونه
                   </QuietButton>
                 )}
-                <p className="text-center text-sm opacity-65">از همین مک بیرون نمی‌ره.</p>
+                <p className="text-center text-sm text-muted">از همین مک بیرون نمی‌ره.</p>
               </>
             )}
           </motion.div>
         </div>
       </div>
-      {coin && <FlyingCoin {...coin} />}
+      {bite && <FlyingAnswer {...bite} />}
       {crumbs && <Crumbs at={crumbs} />}
     </main>
-  );
-}
-
-/** Keeps the previous background underneath while the next one spreads from Kooshi's mouth. */
-function Backdrop({
-  background,
-  mouth,
-  isCalm,
-}: {
-  background: Background;
-  mouth: { current: Element | null };
-  isCalm: boolean;
-}) {
-  const [layers, setLayers] = useState<{
-    below: Background;
-    above: Background;
-    from: Point | null;
-  }>({ below: background, above: background, from: null });
-  useEffect(() => {
-    setLayers((l) =>
-      l.above === background
-        ? l
-        : {
-            below: l.above,
-            above: background,
-            from: !isCalm && mouth.current ? centerOf(mouth.current) : null,
-          },
-    );
-  }, [background, isCalm, mouth]);
-  return (
-    <>
-      <div
-        className="pointer-events-none fixed inset-0"
-        style={{ background: BACKGROUNDS[layers.below] }}
-      />
-      <Wave
-        key={layers.below + layers.above}
-        background={BACKGROUNDS[layers.above]}
-        from={layers.from}
-      />
-    </>
   );
 }
 
@@ -294,10 +242,10 @@ function Progress({ value, max }: { value: number; max: number }) {
       aria-valuemin={1}
       aria-valuemax={max}
       aria-valuenow={value}
-      className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/70"
+      className="h-[3px] flex-1 overflow-hidden rounded-full bg-line"
     >
       <motion.div
-        className="h-full rounded-full bg-[#ffb52e]"
+        className="h-full rounded-full bg-amber"
         initial={false}
         animate={{ width: `${(value / max) * 100}%` }}
         transition={{ type: 'spring', stiffness: 180, damping: 22 }}
@@ -306,13 +254,13 @@ function Progress({ value, max }: { value: number; max: number }) {
   );
 }
 
-const ToyButton = ({ primary, ...props }: ComponentProps<'button'> & { primary?: boolean }) => (
-  <button type="button" className="toy-button" data-primary={primary || undefined} {...props} />
+const AnswerButton = ({ primary, ...props }: ComponentProps<'button'> & { primary?: boolean }) => (
+  <button type="button" className="answer" data-primary={primary || undefined} {...props} />
 );
 const QuietButton = (props: ComponentProps<'button'>) => (
   <button
     type="button"
-    className="min-h-11 w-full rounded-xl font-semibold opacity-70 hover:opacity-100 disabled:opacity-40"
+    className="min-h-11 w-full rounded-xl text-muted hover:text-ink disabled:opacity-40"
     {...props}
   />
 );

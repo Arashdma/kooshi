@@ -13,7 +13,7 @@ export function DailyBars({ month, daily }: { month: Month; daily: number[] }) {
   const day = hovered ?? busiest;
   if (max <= 0) return null;
   return (
-    <section className="panel relative p-6">
+    <section className="relative border-t border-line pt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-bold">
           روز به روز <span className="text-sm font-normal text-muted">بدون اجاره و قسط</span>
@@ -38,7 +38,7 @@ export function DailyBars({ month, daily }: { month: Month; daily: number[] }) {
           >
             {amount > 0 && (
               <div
-                className={`w-full max-w-5 rounded-t transition-colors ${i === day ? 'bg-amber' : 'bg-ink/20'}`}
+                className={`w-full max-w-5 rounded-t transition-colors ${i === day ? 'bg-ink' : 'bg-ink/20'}`}
                 style={{ height: `${Math.max(2, (amount / max) * 100)}%` }}
               />
             )}

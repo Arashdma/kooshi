@@ -9,64 +9,41 @@ export const centerOf = (element: Element): Point => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
-const COIN = 44;
-
-/** A coin that flies from the pressed button into Kooshi's mouth. */
-export function FlyingCoin({ from, to }: { from: Point; to: Point }) {
-  const start = { x: from.x - COIN / 2, y: from.y - COIN / 2 };
-  const end = { x: to.x - COIN / 2, y: to.y - COIN / 3 };
+/** The chosen answer, falling into Kooshi's mouth. */
+export function FlyingAnswer({ text, from, to }: { text: string; from: Point; to: Point }) {
   return (
-    <motion.svg
+    <motion.span
       aria-hidden="true"
-      viewBox="0 0 44 44"
-      className="pointer-events-none fixed top-0 left-0 z-10 size-11"
-      initial={{ ...start, scale: 0.5 }}
+      className="pointer-events-none fixed top-0 left-0 z-10 rounded-2xl bg-amber px-6 py-3 text-lg font-bold whitespace-nowrap text-canvas"
+      style={{ translateX: '-50%', translateY: '-50%' }}
+      initial={{ ...from, scale: 1 }}
       animate={{
-        x: end.x,
-        y: [start.y, Math.min(start.y, end.y) - 110, end.y],
-        rotate: 400,
-        scale: [0.5, 1.2, 0.55],
+        x: to.x,
+        y: [from.y, Math.min(from.y, to.y) - 70, to.y],
+        rotate: [0, -8, 14],
+        scale: [1, 0.75, 0.12],
       }}
-      transition={{ duration: 0.48, ease: 'easeInOut' }}
+      transition={{ duration: 0.52, ease: 'easeInOut', times: [0, 0.6, 1] }}
     >
-      <circle cx="22" cy="22" r="21" fill="#f0a51e" />
-      <circle cx="22" cy="20" r="20" fill="#ffd95e" />
-      <circle cx="22" cy="20" r="12" fill="none" stroke="#f0a51e" strokeWidth="4" />
-    </motion.svg>
+      {text}
+    </motion.span>
   );
 }
 
-const CRUMBS = Array.from({ length: 8 }, (_, i) => ({
-  angle: (i / 8) * Math.PI * 2 + 0.3,
-  size: 8 + (i % 3) * 3,
-  color: ['#ffd95e', '#ff7d92', '#ffffff'][i % 3],
+const CRUMBS = Array.from({ length: 7 }, (_, i) => ({
+  angle: (i / 7) * Math.PI * 2 + 0.3,
+  size: 5 + (i % 3) * 2,
 }));
 export function Crumbs({ at }: { at: Point }) {
-  return CRUMBS.map(({ angle, size, color }) => (
+  return CRUMBS.map(({ angle, size }) => (
     <motion.span
       key={angle}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 z-10 rounded-full"
-      style={{ width: size, height: size, background: color }}
+      className="pointer-events-none fixed top-0 left-0 z-10 rounded-full bg-amber"
+      style={{ width: size, height: size }}
       initial={{ ...at, scale: 1 }}
-      animate={{ x: at.x + Math.cos(angle) * 120, y: at.y + Math.sin(angle) * 90 + 26, scale: 0 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
+      animate={{ x: at.x + Math.cos(angle) * 110, y: at.y + Math.sin(angle) * 80 + 26, scale: 0 }}
+      transition={{ duration: 0.55, ease: 'easeOut' }}
     />
   ));
-}
-
-/** The next background, spreading from a point like a wave. */
-export function Wave({ background, from }: { background: string; from: Point | null }) {
-  const at = from && `${from.x}px ${from.y}px`;
-  const reach = Math.hypot(innerWidth, innerHeight) + 40;
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0"
-      style={{ background }}
-      initial={at ? { clipPath: `circle(0px at ${at})` } : false}
-      animate={at ? { clipPath: `circle(${reach}px at ${at})` } : undefined}
-      transition={{ duration: 0.75, ease: [0.3, 0, 0.2, 1] }}
-    />
-  );
 }

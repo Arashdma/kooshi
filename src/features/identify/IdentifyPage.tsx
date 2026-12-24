@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
-import { CATEGORY_STYLE } from '../../components/category-style';
+import { CATEGORY_ICONS } from '../../components/category-icons';
 import { Checkbox } from '../../components/Checkbox';
 import { Field } from '../../components/Field';
 import { Kooshi, type Mood } from '../../components/Kooshi';
@@ -105,7 +105,7 @@ export function IdentifyPage({ state, entries, month, update, picker, onMonth, o
         />
         <aside className="space-y-6">
           <div className="flex justify-center max-lg:hidden">
-            <Kooshi mood={mood} height={150} />
+            <Kooshi mood={mood} height={130} />
           </div>
           <SamePlace entries={entries} current={current} />
           {suggested.length > 1 && (
@@ -175,7 +175,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
   }, []);
 
   const chip = (id: CategoryId) => {
-    const { icon: Icon, color } = CATEGORY_STYLE[id];
+    const Icon = CATEGORY_ICONS[id];
     const isChosen = category === id;
     return (
       <button
@@ -188,9 +188,9 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
           if (suggestion?.name && name === suggestion.name && id !== suggestion.category)
             setName('');
         }}
-        className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors ${isChosen ? 'border-amber bg-amber-soft font-bold' : 'border-line hover:bg-hover'}`}
+        className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors ${isChosen ? 'border-ink bg-ink font-bold text-canvas' : 'border-line hover:bg-hover'}`}
       >
-        <Icon className="size-[19px] shrink-0" style={{ color }} />
+        <Icon className="size-[19px] shrink-0" />
         <span className="min-w-0 flex-1 truncate">{categoryName(id, state)}</span>
       </button>
     );

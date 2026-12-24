@@ -17,7 +17,7 @@ export function Dialog({ title, description, footer, children, onClose }: Props)
       aria-labelledby="dialog-title"
       onClose={onClose}
       onClick={(event) => event.target === ref.current && onClose()}
-      className="m-auto w-[min(460px,calc(100vw-32px))] rounded-3xl bg-raised p-0 text-ink shadow-overlay backdrop:bg-black/40 open:animate-rise"
+      className="m-auto w-[min(460px,calc(100vw-32px))] rounded-3xl bg-raised p-0 text-ink shadow-overlay backdrop:bg-black/60 open:animate-rise"
     >
       <div className="p-6">
         <h2 id="dialog-title" className="text-xl font-bold">

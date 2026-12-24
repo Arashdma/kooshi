@@ -5,10 +5,10 @@ import { Kooshi } from '../../components/Kooshi';
 
 const THANKS = [
   { what: 'با الهام از', names: ['وایب‌فارسی', 'فارسیفای'] },
-  { what: 'با فونت‌های', names: ['استعداد', 'لاله‌زار'] },
+  { what: 'با فونت', names: ['استعداد'] },
   { what: 'با کمک', names: ['React', 'Motion', 'Lucide', 'PDF.js'] },
 ];
-const LOVE = '#ff5c7a';
+const LOVE = 'var(--amber)';
 const HEARTS = [-64, -34, 0, 34, 64];
 
 /** The projects behind the app. Pressing the heart sends Kooshi some love. */
@@ -24,8 +24,8 @@ export function Credits() {
 
   return (
     <section className="mt-auto flex flex-col items-center pt-12 text-center">
-      <Kooshi mood={isLoved ? 'happy' : 'idle'} height={104} />
-      <h2 className="mt-3 flex items-center gap-1 font-playful text-2xl">
+      <Kooshi mood={isLoved ? 'happy' : 'idle'} height={96} />
+      <h2 className="mt-3 flex items-center gap-1 text-xl font-bold">
         ساخته‌شده با
         <button
           type="button"
