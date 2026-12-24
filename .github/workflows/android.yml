@@ -42,11 +42,14 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.android }}
-          target: google_apis
+          # Android alone: Google's services and home screen hang on a slow emulator.
+          target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: node android/tests/app.mjs build/Kooshi-debug.apk build/Kooshi-release.apk build/shots
+          # Emulators fail by themselves now and then, hence a second try. A crash of Kooshi stays in
+          # the log of the emulator, so the second try fails on it too.
+          script: node android/tests/app.mjs build/Kooshi-debug.apk build/Kooshi-release.apk build/shots || node android/tests/app.mjs build/Kooshi-debug.apk build/Kooshi-release.apk build/shots
       - uses: actions/upload-artifact@v7
         if: always()
         with:

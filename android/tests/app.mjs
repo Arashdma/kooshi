@@ -8,25 +8,27 @@ const APP = 'io.github.arashdma.kooshi';
 const PORT = 9333;
 mkdirSync(shots, { recursive: true });
 
-const adb = (...args) =>
-  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+/** An emulator that hangs does not answer at all, hence the time limit. */
+const LIMITS = { maxBuffer: 64 * 1024 * 1024, timeout: 120_000 };
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', ...LIMITS }).trim();
 const shell = (command) => adb('shell', command);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 async function until(what, check, seconds = 30) {
   const end = Date.now() + seconds * 1000;
+  let reason = '';
   for (;;) {
     const value = await Promise.resolve()
       .then(check)
-      .catch(() => undefined);
+      .catch((error) => void (reason = ` (${error.message})`));
     if (value) return value;
-    if (Date.now() > end) throw new Error(`Timed out: ${what}`);
+    if (Date.now() > end) throw new Error(`Timed out: ${what}${reason}`);
     await wait(300);
   }
 }
 const screen = (name) =>
   writeFileSync(
     `${shots}/${name}.png`,
-    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }),
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], LIMITS),
   );
 const saved = () => JSON.parse(shell(`run-as ${APP} cat files/state.json`));
 function check(what, value, expected = true) {
@@ -46,16 +48,39 @@ const fromOutside = () =>
     )
     .map((r) => `${r.url} ${r.status} ${r.remoteIPAddress ?? ''}`);
 let page;
+/** The connection to an emulator drops now and then. The page itself must still be the same one. */
+async function reconnect() {
+  const before = page.target;
+  await connect(before);
+}
 /** Connects to the page through the debugging socket, which only a test build opens. */
-async function connect() {
+async function connect(expected) {
+  for (let tries = 1; ; tries++) {
+    const target = await findPage();
+    if (expected && target.id !== expected) throw new Error('the page had ended by itself');
+    try {
+      return await talkTo(target);
+    } catch (error) {
+      if (error.message !== GONE || tries === 5) throw error;
+      console.log('The connection was lost, so it is made again.');
+      expected = target.id;
+    }
+  }
+}
+const GONE = 'the page is gone';
+async function findPage() {
   const pid = await until('the app runs', () => shell(`pidof ${APP}`));
-  const target = await until('the page opens', async () => {
+  return until('the page opens', async () => {
     adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`);
     const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
     return targets.find((t) => t.url.includes('index.html'));
   });
+}
+async function talkTo(target) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((done, fail) => ((socket.onopen = done), (socket.onerror = fail)));
+  await new Promise(
+    (done, fail) => ((socket.onopen = done), (socket.onerror = () => fail(new Error(GONE)))),
+  );
   const waiting = new Map();
   let id = 0;
   socket.onmessage = ({ data }) => {
@@ -66,10 +91,16 @@ async function connect() {
       problems.push(message.params.exceptionDetails.exception?.description);
   };
   const send = (method, params = {}) =>
-    new Promise((done) => {
-      waiting.set(++id, (m) => done(m.result));
+    new Promise((done, fail) => {
+      if (socket.readyState !== WebSocket.OPEN) return fail(new Error(GONE));
+      waiting.set(++id, (m) => (m.error ? fail(new Error(m.error.message)) : done(m.result)));
       socket.send(JSON.stringify({ id, method, params }));
     });
+  // A page that goes away answers nothing more, so say so instead of waiting for ever.
+  socket.onclose = () => {
+    for (const answer of waiting.values()) answer({ error: { message: GONE } });
+    waiting.clear();
+  };
   const run = async (expression) => {
     const answer = await send('Runtime.evaluate', {
       expression,
@@ -80,23 +111,53 @@ async function connect() {
     return answer.result.value;
   };
   await send('Runtime.enable');
-  await until('React has drawn', () => run('!!document.querySelector("#root")?.children.length'));
-  page = { send, run, text: () => run('document.body.innerText') };
+  await until('React has drawn', () => {
+    if (socket.readyState !== WebSocket.OPEN) return 'lost';
+    return run('!!document.querySelector("#root")?.children.length');
+  });
+  if (socket.readyState !== WebSocket.OPEN) throw new Error(GONE);
+  page = {
+    target: target.id,
+    isLost: () => socket.readyState !== WebSocket.OPEN,
+    send,
+    run,
+    text: () => ask('document.body.innerText'),
+  };
 }
 const start = async () => {
-  shell(`am start -W -n ${APP}/.MainActivity`);
+  shell(`am start -n ${APP}/.MainActivity`);
   await connect();
 };
+/** Files that came over the cable show up in Android's own lists only after this. */
+const findNewFiles = () =>
+  shell(
+    'content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true',
+  );
 const stop = () => shell(`am force-stop ${APP}`);
+/** Asks the page, over a new connection if the old one was lost. */
+const ask = async (expression) => {
+  if (page.isLost()) await reconnect();
+  return page.run(expression);
+};
 const give = (name, file) =>
-  page.run(
+  ask(
     `window.openKooshiBytes(${JSON.stringify(name)}, '${readFileSync(file).toString('base64')}')`,
   );
+/** The home screen of a slow emulator hangs, and Android says so on top of every app. */
+async function closeForeignMessages() {
+  const hung = shell('dumpsys window windows').match(/Application Not Responding: ([\w.]+)/)?.[1];
+  if (!hung) return;
+  if (hung === APP) throw new Error('Kooshi does not respond');
+  console.log(`${hung} does not respond, so its message is closed.`);
+  await tap('Close app');
+  await wait(1500);
+}
 /** Taps what the system shows, which is outside our page. */
 async function tap(label) {
   const [x1, y1, x2, y2] = await until(
     `«${label}» on the screen`,
-    () => {
+    async () => {
+      if (label !== 'Close app') await closeForeignMessages();
       shell('uiautomator dump /sdcard/ui.xml');
       const node = shell('cat /sdcard/ui.xml')
         .split('<node')
@@ -113,7 +174,7 @@ async function tap(label) {
 }
 const click = (text) =>
   until(`button «${text}»`, () =>
-    page.run(`(() => {
+    ask(`(() => {
       const found = [...document.querySelectorAll('button')].find((b) => b.offsetParent && !b.disabled && b.innerText.includes(${JSON.stringify(text)}));
       found?.click();
       return !!found;
@@ -126,10 +187,10 @@ const SCREENS = {
   settings: 'تنظیمات',
 };
 const go = (label) =>
-  page.run(
+  ask(
     `[...document.querySelectorAll('aside button')].find((b) => b.offsetParent && (b.innerText.includes('${label}') || b.ariaLabel === '${label}')).click()`,
   );
-const hasReport = () => page.run(`!!document.querySelector('aside nav')`);
+const hasReport = () => ask(`!!document.querySelector('aside nav')`);
 
 const tests = {
   async 'asks for no permission'() {
@@ -140,25 +201,24 @@ const tests = {
     await start();
     await wait(1500);
     screen('1-first-open');
-    check('direction', await page.run('document.dir'), 'rtl');
-    check(
-      'no sideways scrolling',
-      await page.run('document.documentElement.scrollWidth <= innerWidth'),
-    );
+    check('direction', await ask('document.dir'), 'rtl');
+    check('no sideways scrolling', await ask('document.documentElement.scrollWidth <= innerWidth'));
   },
   async 'opens a statement through the file picker of Android'() {
     adb('push', 'windows/tests/sample.pdf', '/sdcard/Download/sample.pdf');
+    findNewFiles();
     await click('آره');
     await wait(3000);
     await click('رد کن');
     await wait(1000);
-    const box = await page.run(
+    const box = await ask(
       `(() => { const b = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('PDF')).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, devicePixelRatio] })()`,
     );
     const top = Number(
       shell('dumpsys window displays').match(/statusBars[^\n]*frame=\[0,0\]\[\d+,(\d+)\]/)?.[1] ??
         0,
     );
+    await closeForeignMessages();
     shell(`input tap ${Math.round(box[0] * box[2])} ${Math.round(box[1] * box[2]) + top}`);
     await wait(3000);
     screen('2-picker');
@@ -180,17 +240,17 @@ const tests = {
       await wait(2000);
       check(
         `${name} has something on it`,
-        (await page.run(`document.querySelector('main').innerText`)).length > 60,
+        (await ask(`document.querySelector('main').innerText`)).length > 60,
       );
       screen(`4-${name}`);
-      check(`${name} fits`, await page.run('document.documentElement.scrollWidth <= innerWidth'));
+      check(`${name} fits`, await ask('document.documentElement.scrollWidth <= innerWidth'));
     }
     check('it is called a phone', (await page.text()).includes('گوشی جدید'));
   },
   async 'the back button goes to the report, then leaves'() {
     shell('input keyevent BACK');
     await until('the report', () =>
-      page.run(`document.querySelector('nav [aria-current]').innerText.includes('کجا رفت')`),
+      ask(`document.querySelector('nav [aria-current]').innerText.includes('کجا رفت')`),
     );
     shell('input keyevent BACK');
     await until(
@@ -226,7 +286,7 @@ const tests = {
     await page.send('Page.navigate', { url: 'file:///android_asset/index.html?without-policy' });
     await wait(2500);
     check('the page is open', await hasReport());
-    const got = await page.run(`(async () => {
+    const got = await ask(`(async () => {
       let refused = 0
       addEventListener('securitypolicyviolation', () => refused++)
       const tryTo = (make) => new Promise((done) => { make(() => done(true), () => done(false)); setTimeout(done, 6000, false) })
@@ -260,9 +320,7 @@ const tests = {
   },
   async 'opens a file that another app hands over'() {
     adb('push', 'windows/tests/sample.pdf', '/sdcard/Download/shared.pdf');
-    shell(
-      'content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true',
-    );
+    findNewFiles();
     const row = await until('Android knows the file', () =>
       shell(
         `content query --uri content://media/external/downloads --projection _id:_display_name | grep shared.pdf || true`,
@@ -286,18 +344,42 @@ const tests = {
     check('still there', await hasReport());
     shell('settings put system user_rotation 0; settings put system font_scale 1.0');
     await page.send('Page.enable');
-    void page.send('Page.crash');
+    page.send('Page.crash').catch(() => {});
     await wait(4000);
     await connect();
     await until('the report', hasReport);
   },
 };
 
-console.log(shell('dumpsys package com.google.android.webview | grep -m1 versionName'));
-adb('install', '-r', apk);
+console.log(shell('dumpsys webviewupdate | grep -m1 "Current WebView package"'));
+/** Android closes the window a little later, and would take a newly installed Kooshi with it. */
+async function remove() {
+  shell(`am force-stop ${APP}; input keyevent HOME; pm uninstall ${APP} >/dev/null 2>&1 || true`);
+  await wait(5000);
+}
+// Nothing may be left of an earlier try. The log stays, so a crash is never forgotten.
+await remove();
+shell(`rm -f /sdcard/Download/*.kooshi /sdcard/Documents/*.kooshi`);
+adb('install', apk);
+shell('logcat -G 16M');
+const log = (pattern, last) =>
+  adb('logcat', '-d', '-b', 'all')
+    .split('\n')
+    .filter((line) => pattern.test(line))
+    .slice(-last)
+    .join('\n');
+/** How Android ended the app or the process of its page, whatever the reason. */
+const ends = () =>
+  log(
+    /(am_crash|am_anr|am_kill|am_proc_died|Process: |ANR in |Killing |has died).*(kooshi|webview)|Fatal signal|F DEBUG|aw_browser_terminator|Renderer process/i,
+    40,
+  );
+const brokenByUs = () => log(/(am_crash|am_anr|Process: |ANR in ).*arashdma\.kooshi/, 20);
 let failed = 0;
 for (const [name, test] of Object.entries(tests)) {
   try {
+    if (page?.isLost()) await reconnect();
+    await closeForeignMessages();
     await test();
     if (problems.length) throw new Error(`errors on the page: ${problems.splice(0).join(' | ')}`);
     console.log('PASS', name);
@@ -306,6 +388,7 @@ for (const [name, test] of Object.entries(tests)) {
     problems.length = 0;
     console.log('FAIL', name, '\n    ', error.message);
     screen(`failed-${failed}`);
+    console.log(ends());
     if (!page) break;
     // Do not let a window that stayed open spoil the next test.
     stop();
@@ -314,9 +397,20 @@ for (const [name, test] of Object.entries(tests)) {
   }
 }
 // What people get: not open to debugging, so it is looked at from outside.
-adb('uninstall', APP);
+await remove();
 adb('install', release);
-shell(`am start -W -n ${APP}/.MainActivity`);
+const timesShown = () =>
+  log(/Displayed io\.github\.arashdma\.kooshi/, 1000)
+    .split('\n')
+    .filter(Boolean).length;
+const shownBefore = timesShown();
+shell(`am start -n ${APP}/.MainActivity`);
+// Android writes this once the first picture of an app is on the screen.
+const isShown = await until(
+  'the signed app is on the screen',
+  () => timesShown() > shownBefore,
+  60,
+).catch((error) => void console.log(error.message));
 await wait(4000);
 screen('8-release');
 const isOpen = shell('dumpsys activity activities | grep -m1 ResumedActivity').includes(APP);
@@ -327,14 +421,15 @@ try {
   canLookInside = false;
 }
 console.log(
-  isOpen && !canLookInside ? 'PASS' : 'FAIL',
+  isShown && isOpen && !canLookInside ? 'PASS' : 'FAIL',
   'the signed app opens, and is closed to others',
 );
-if (!isOpen || canLookInside) failed++;
+if (!isShown || !isOpen || canLookInside) failed++;
 
-if (failed)
-  console.log(
-    shell(`logcat -d -t 200 | grep -iE 'kooshi|AndroidRuntime|chromium' | tail -40 || true`),
-  );
+const broken = brokenByUs();
+console.log(broken.length ? 'FAIL' : 'PASS', 'never crashes or hangs', broken);
+if (broken.length) failed++;
+
+if (failed) console.log(log(/kooshi|AndroidRuntime|chromium|ActivityTaskManager/i, 60));
 console.log(failed ? `${failed} failed` : 'All passed');
 process.exit(failed ? 1 : 0);
