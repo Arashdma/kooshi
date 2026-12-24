@@ -84,7 +84,7 @@ A WebKit rule list blocks every network request, the page's Content Security Pol
 
 ## Adding a bank
 
-Columns are found by their headings, so many statements already work. Tested with real files: Saman and Blu (PDF), Bankino (PDF and Excel) and Pasargad (CSV). Melli, Mellat, Day and Saderat layouts are tested only with invented ones. If yours does not work:
+Columns are found by their headings, so many statements already work. Tested with real files: Saman and Blu (PDF), Melli and Bankino (PDF and Excel) and Pasargad (CSV). Mellat, Day and Saderat layouts are tested only with invented ones. If yours does not work:
 
 1. Add its headings to `HEADERS` in `src/domain/statement.ts`.
 2. Add its descriptions to `src/domain/payee.ts`.

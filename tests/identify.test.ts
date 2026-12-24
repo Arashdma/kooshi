@@ -214,6 +214,14 @@ describe('banks whose wording is not known in full', () => {
     expect(entry.payee.key).toBe('broker:نمونه');
     expect(suggestion(entry)).toMatchObject({ category: 'savings', name: 'کارگزاری نمونه' });
   });
+  test('own cards and cash are not a share from friends', () => {
+    const card = '5022290000000004';
+    const deposit = at(400_000, `انتقال به کارت شماره کارت طرف مقابل : ${card}`);
+    const paid = transaction('1405/02/01', -1_000, `خرید با کارت ${card}`);
+    expect(suggestion(run([deposit])[0])).toMatchObject({ category: 'eatingOut' });
+    expect(suggestion(run([deposit, paid])[0])).toMatchObject({ category: 'transfer' });
+    expect(suggestion(run([at(200_000, 'نقدی 1000')])[0])).toMatchObject({ category: 'transfer' });
+  });
   test('the owner is recognised with the family name first', () => {
     const own = [at(5_000_000, 'واریز پایا توسط نمونه سارا رضا')];
     expect(suggestion(run(own, { ownerName: 'سارا نمونه' })[0])).toMatchObject({

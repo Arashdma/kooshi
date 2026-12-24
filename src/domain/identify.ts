@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { addMonths, dayOf, monthOf, weekdayIndex } from './dates';
 import { formatNumber } from './text';
-import { personKey, recognise, reversedDocument } from './payee';
+import { CASH_DEPOSIT, payingCard, personKey, recognise, reversedDocument } from './payee';
 
 const MILLION_TOMAN = 1e7;
 /** Money paid from this day on is often for the month ahead (salaries, instalments). */
@@ -72,7 +72,12 @@ export function identify(state: Rules): Entry[] {
       : { ...base, month, known: false, unusual };
   });
 
-  for (const entry of entries) if (!entry.known) entry.suggestion = suggest(entry, entries, state);
+  const ownCards = new Set(state.transactions.map(payingCard).filter((c) => c !== undefined));
+  for (const entry of entries)
+    if (!entry.known)
+      entry.suggestion = ownCards.has(entry.payee.code ?? '')
+        ? { category: 'transfer', name: 'حساب خودم', reason: 'کارت خودت' }
+        : suggest(entry, entries, state);
   return [...entries, ...state.manual.map(fromManual)].sort((a, b) =>
     (b.date + b.time).localeCompare(a.date + a.time),
   );
@@ -234,6 +239,8 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   if (size >= MILLION_TOMAN && sameDay.some((e) => e.amount === -amount))
     return { category: 'transfer', name: 'فقط رد شد', reason: 'همان روز همین مبلغ برگشته' };
   if (payee.kind === 'واریز از کارگزاری') return undefined;
+  if (payee.kind === CASH_DEPOSIT)
+    return { category: 'transfer', name: 'پول نقد خودم', reason: 'خودت ریختی به حساب' };
   if (payee.key.startsWith('broker:'))
     return { category: 'savings', name: payee.person, reason: 'سرمایه‌گذاری خرج نیست' };
   if (state.ownerName && hasName(payee.person ?? entry.text, state.ownerName))

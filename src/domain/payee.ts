@@ -11,6 +11,12 @@ const tag = (key: string, kind: string, category: Label['category'], name: strin
   label: { category, name },
 });
 
+export const CASH_DEPOSIT = 'واریز نقدی';
+
+/** The user's own card, printed where a payment came from. */
+export const payingCard = ({ text, amount }: Transaction) =>
+  amount < 0 ? text.match(/(?:از ک|با کارت|شماره کارت ?:) ?(\d{16})(?!\d)/)?.[1] : undefined;
+
 /** Banks whose wording is known in full, so nothing needs to be guessed from bare numbers. */
 const KNOWN_WORDING: ReadonlySet<string> = new Set(['سامان', 'بلو']);
 
@@ -55,11 +61,12 @@ export function recognise({ text, amount, bank }: Transaction): Recognised {
     const shop = /خرید/.test(text) && find(/(?:پایانه|ترمینال|پذیرنده)\D{0,12}(\d{6,15})(?!\d)/);
     if (shop) return payee('pos', 'کارت‌خوان', shop);
     // Only a card that is named as the other side; the user's own card is printed too.
+    if (isDeposit && /^نقدی/.test(text)) return { payee: { key: '', kind: CASH_DEPOSIT } };
     if (!isDeposit && person && /حواله|انتقال/.test(text))
       return { payee: { key: `to:${person}`, kind: 'حواله', person } };
     const other = isDeposit
-      ? find(/(?:از کارت|کارت مبدا)\D{0,12}(\d{16})(?!\d)/)
-      : find(/(?:به کارت|کارت مقصد)\D{0,12}(\d{16})(?!\d)/);
+      ? find(/(?:از کارت|کارت مبدا|کارت طرف مقابل)\D{0,12}(\d{16})(?!\d)/)
+      : find(/(?:به کارت|کارت مقصد|کارت طرف مقابل)\D{0,12}(\d{16})(?!\d)/);
     if (other)
       return isDeposit
         ? payee('from', 'واریز کارت‌به‌کارت', other)

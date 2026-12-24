@@ -120,6 +120,14 @@ describe('the way each bank names its columns', () => {
       [800, 900, '70'],
     ]);
   });
+  test('Melli, known by its headings, with joiners between the letters of the name', () => {
+    const name = [...'نمونه'].join('\u200c') + '\u200c \u200c' + [...'سارا'].join('\u200c');
+    const csv = `نام و نام خانوادگی:,${name},کد ملی:,1
+ردیف,تاریخ,زمان,شعبه,نوع,مبلغ,شماره پیگیری,اطلاعات تکمیلی,شرح,توضیحات,مانده
+1,1405/02/12,09:00:00,نمونه (1),برداشت,"1,000",A1,,کارمزد,,"4,000"`;
+    const { bank, ownerName, transactions } = parseCsv(csv, 'x.csv');
+    expect([bank, ownerName, transactions[0].amount]).toEqual(['ملی', 'نمونه سارا', -1000]);
+  });
   test('Bankino, whose Excel file has headings only', () => {
     const csv = `تاریخ,ساعت,مبلغ (ریال),موجودی (ریال),نوع تراکنش,عنوان,توضیحات
 ۱۴۰۵-۰۲-۱۰,۰۸:۰۰,900,900.0,واریز,متفرقه,واریز حقوق آبان

@@ -38,9 +38,12 @@ export function bankName(account: string, top: string, preface: string): string 
   if (/بانکینو|^تاریخ ساعت مبلغ \(ریال\) موجودی \(ریال\) نوع تراکنش عنوان توضیحات$/.test(top))
     return 'بانکینو';
   if (account) return BANKS[account.slice(2, 5)] ?? '';
-  // Pasargad does not write its name, but nobody else prints the balance before and after.
+  // Some banks do not write their name, but their headings give them away.
+  // Pasargad prints the balance before and after.
   if (['مبلغ مانده', 'مبلغ موجودی', 'شناسه سند'].every((heading) => top.includes(heading)))
     return 'پاسارگاد';
+  const melli = ['زمان', 'شعبه', 'نوع', 'شماره پیگیری', 'شرح', 'توضیحات', 'مانده', 'کد ملی'];
+  if (melli.every((heading) => top.includes(heading))) return 'ملی';
   const named = preface.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
   return named?.[1] ?? '';
 }

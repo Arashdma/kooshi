@@ -348,12 +348,24 @@ function readSummary(page: PositionedText[]): Summary {
     const value = label && valuesFor(label).find((i) => /\d,\d/.test(i.text));
     return value ? Math.abs(parseNumber(value.text.match(/[\d,]+/)?.[0]) ?? 0) : null;
   };
-  const title = /^(جناب آقای|سرکار خانم) /;
-  const label = items.find((i) => /^نام (صاحب حساب|و نام خانوادگی)/.test(i.text));
-  const owner = items.find((i) => title.test(i.text)) ?? (label && valuesFor(label)[0]);
   // Banks break long names across lines, so the first two words are the reliable part.
-  const ownerName = (owner?.text ?? '').replace(title, '').split(' ').slice(0, 2).join(' ');
+  const ownerName = (findOwner(page) || findOwner(joinPieces(page)))
+    .split(' ')
+    .slice(0, 2)
+    .join(' ');
   return { deposits: total('واریز'), withdrawals: total('برداشت'), ownerName };
+}
+
+const OWNER_TITLE = /^(جناب آقای|سرکار خانم) /;
+function findOwner(page: PositionedText[]): string {
+  const items = page.map((i) => ({ ...i, text: normalize(i.text) }));
+  const titled = items.find((i) => OWNER_TITLE.test(i.text));
+  if (titled) return titled.text.replace(OWNER_TITLE, '');
+  const label = items.find((i) => /^نام (صاحب حساب|و نام خانوادگی)/.test(i.text));
+  const [value] = items
+    .filter((i) => label && Math.abs(i.y - label.y) < 4 && i.x < label.x)
+    .sort((a, b) => b.x - a.x);
+  return value?.text ?? '';
 }
 
 /* ------------------------------ CSV and Excel ---------------------------- */
@@ -419,7 +431,9 @@ function ownerAbove(table: Table): string {
   for (const cells of table)
     for (const [i, cell] of cells.entries()) {
       const label = normalize(cell).match(/^نام (?:صاحب حساب|و نام خانوادگی|مشتری) ?:? ?(.*)$/);
-      const name = label && (label[1] || normalize(cells.slice(i + 1).find((c) => c?.trim())));
+      // Melli puts a joiner between all letters, which would read as spaces.
+      const next = cells.slice(i + 1).find((c) => c?.trim());
+      const name = label && (label[1] || normalize(next?.replaceAll('\u200c', '')));
       if (name) return name.split(' ').slice(0, 2).join(' ');
     }
   return '';
