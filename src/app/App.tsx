@@ -198,6 +198,8 @@ export function App() {
           hasStatements={month !== undefined}
           isReading={isReading}
           error={notices.find((n) => n.tone === 'error')?.detail}
+          muted={state.muted}
+          onMute={(muted) => update((s) => ({ ...s, muted }))}
           onAnswers={(profile) =>
             update((s) => ({
               ...s,
@@ -212,7 +214,7 @@ export function App() {
           onPickFile={pickFile}
           onDemo={() => {
             setNotices([]);
-            update((s) => ({ ...demoState(), profile: s.profile }));
+            update((s) => ({ ...demoState(), profile: s.profile, muted: s.muted }));
             show('report');
           }}
         />
@@ -245,6 +247,7 @@ export function App() {
                   update((s) => ({
                     ...emptyState(),
                     profile: s.profile,
+                    muted: s.muted,
                     onboarded: true,
                   }))
                 }
@@ -324,7 +327,7 @@ export function App() {
                   update(
                     (s) =>
                       alsoForget
-                        ? emptyState()
+                        ? { ...emptyState(), muted: s.muted }
                         : {
                             ...s,
                             transactions: [],

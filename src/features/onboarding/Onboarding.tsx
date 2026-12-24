@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kooshi, type Mood } from '../../components/Kooshi';
 import type { Profile } from '../../domain/types';
 import { DEVICE } from '../../platform/storage';
+import { playTap } from '../../platform/sounds';
 import { centerOf, Crumbs, FlyingAnswer, type Point } from './effects';
 import { profileFor, QUESTIONS, type Answer } from './questions';
 
@@ -15,6 +17,8 @@ interface Props {
   hasStatements: boolean;
   isReading: boolean;
   error?: string;
+  muted: boolean;
+  onMute: (muted: boolean) => void;
   onAnswers: (profile: Profile) => void;
   onDone: () => void;
   onPickFile: () => void;
@@ -25,6 +29,8 @@ export function Onboarding({
   hasStatements,
   isReading,
   error,
+  muted,
+  onMute,
   onAnswers,
   onDone,
   onPickFile,
@@ -110,9 +116,14 @@ export function Onboarding({
     return 'idle';
   };
   const line = speech();
+  /** Every button ticks. The sound button does so only when it turns the sound on. */
+  const tick = ({ target }: MouseEvent) => {
+    const button = (target as Element).closest('button');
+    if (button && button.hasAttribute('data-sound') === muted) playTap();
+  };
 
   return (
-    <main className="fixed inset-0 overflow-y-auto bg-canvas">
+    <main className="fixed inset-0 overflow-y-auto bg-canvas" onClick={tick}>
       <div className="relative flex min-h-full flex-col items-center px-5 py-7">
         <div className="flex h-9 w-full max-w-md shrink-0 items-center gap-5">
           {question && (
@@ -137,6 +148,16 @@ export function Onboarding({
               برگرد
             </button>
           )}
+          <button
+            type="button"
+            data-sound
+            aria-pressed={!muted}
+            aria-label="صدا"
+            className={`-me-2 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-ink ${question || (isOnFile && hasStatements) ? '' : 'ms-auto'}`}
+            onClick={() => onMute(!muted)}
+          >
+            {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+          </button>
         </div>
         <div className="my-auto flex w-full max-w-md flex-col items-center">
           <div className="flex min-h-[78px] items-end">

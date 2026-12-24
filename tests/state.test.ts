@@ -71,3 +71,9 @@ describe('parseState', () => {
     expect(Object.keys(state)).not.toEqual(expect.arrayContaining(['budget']));
   });
 });
+
+test('the choice to have no sounds is kept, and older files have sounds', () => {
+  expect(parseState({ ...emptyState(), muted: true }).muted).toBe(true);
+  const { muted: _, ...older } = emptyState();
+  expect(parseState(older).muted).toBe(false);
+});

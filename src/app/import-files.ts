@@ -32,7 +32,9 @@ export async function importFiles(
         });
       } else {
         const statement = await readStatement(file);
-        const base = state.demo ? { ...emptyState(), profile: state.profile } : state;
+        const base = state.demo
+          ? { ...emptyState(), profile: state.profile, muted: state.muted }
+          : state;
         const added = onlyNew(base.transactions, statement.transactions);
         state = addStatement(base, statement, added);
         read.push({

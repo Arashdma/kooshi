@@ -30,6 +30,7 @@ export const emptyState = (): AppState => ({
   categoryNames: {},
   profile: {},
   onboarded: false,
+  muted: false,
   demo: false,
 });
 
@@ -58,6 +59,7 @@ export function parseState(value: unknown): AppState {
     ),
     profile: readProfile(profile),
     onboarded: raw.onboarded === true,
+    muted: raw.muted === true,
     demo: raw.demo === true,
   };
 }

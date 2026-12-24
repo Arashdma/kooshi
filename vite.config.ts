@@ -48,7 +48,7 @@ function landingPage(): Plugin {
     name: 'kooshi:landing-page',
     enforce: 'pre',
     resolveId: (id) =>
-      /\/platform\/(storage|read-file)$/.exec(id) && own(`${id.split('/').at(-1)}.ts`),
+      /\/platform\/(storage|read-file|sounds)$/.exec(id) && own(`${id.split('/').at(-1)}.ts`),
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => html.replace('/main', '/site/main'),

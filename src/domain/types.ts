@@ -98,6 +98,8 @@ export interface AppState {
   categoryNames: Partial<Record<CategoryId, string>>;
   profile: Profile;
   onboarded: boolean;
+  /** Buttons make no sound. */
+  muted: boolean;
   demo: boolean;
 }
 
