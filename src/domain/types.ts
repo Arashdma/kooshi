@@ -58,15 +58,19 @@ export interface ManualEntry extends Label {
   month?: Month;
 }
 
-/** Answers from onboarding that help guess what a purchase was. */
+/** Answers from onboarding that help guess what a transaction was. */
 export interface Profile {
   living?: 'family' | 'rent' | 'own';
-  day?: 'commute' | 'shifts' | 'remote';
-  /** Hour the user usually gets home, 0–24. */
-  homeAt?: number;
+  /** When the salary arrives. At the end of a month it counts for the next one. */
+  paidAt?: 'end' | 'start' | 'varies';
+  instalments?: 'some' | 'none';
+  /** Who gets a monthly transfer. */
+  sendsTo?: 'family' | 'savings' | 'nobody';
+  /** Who small deposits usually come from. */
+  paidBy?: 'friends' | 'customers' | 'employer';
+  /** Bought on the way home from work. */
   onTheWay?: 'groceries' | 'eatingOut' | 'nothing';
 }
-export type Persona = 'saver' | 'host' | 'shopper' | 'blindfold';
 
 export interface AppState {
   version: 3;
@@ -82,7 +86,6 @@ export interface AppState {
   /** Custom category names. */
   categoryNames: Partial<Record<CategoryId, string>>;
   profile: Profile;
-  persona?: Persona;
   onboarded: boolean;
   demo: boolean;
 }

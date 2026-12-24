@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
-import type { Persona } from '../domain/types';
+import { useEffect, useId, useRef, type Ref } from 'react';
 
 export type Mood = 'idle' | 'open' | 'chew' | 'wow' | 'happy';
 
@@ -46,8 +45,6 @@ const eyePath = (x: number, f: Face) => lens(x, EYE.y, EYE.radius, f.eyeUpper, f
 
 interface Props {
   mood?: Mood;
-  /** Changes the pupils for the onboarding result. */
-  persona?: Persona;
   height: number | string;
   /** For small sizes: leaves out the room for the mouth. */
   eyesOnly?: boolean;
@@ -55,18 +52,17 @@ interface Props {
 }
 
 /** The mascot: two eyes in the dark, and a mouth when there is something to eat. */
-export function Kooshi({ mood = 'idle', persona, height, eyesOnly, mouthRef }: Props) {
+export function Kooshi({ mood = 'idle', height, eyesOnly, mouthRef }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const moodRef = useRef(mood);
   const bounce = useRef(0);
   const id = useId().replace(/\W/g, '');
-  const isAsleep = persona === 'blindfold';
 
   useEffect(() => {
     if (moodRef.current !== mood) bounce.current = BOUNCE[mood];
     moodRef.current = mood;
   }, [mood]);
-  useEffect(() => animate(svg.current!, moodRef, bounce, isAsleep), [isAsleep]);
+  useEffect(() => animate(svg.current!, moodRef, bounce), []);
 
   const face = FACES[mood];
   return (
@@ -86,7 +82,7 @@ export function Kooshi({ mood = 'idle', persona, height, eyesOnly, mouthRef }: P
             <path data-eye={x} d={eyePath(x, face)} fill="#fff" />
             <g clipPath={`url(#${id}-${x})`}>
               <g data-part="pupil" data-x={x} transform={`translate(${x - 18} ${EYE.y + 14})`}>
-                {persona ? PUPILS[persona] : <circle r="26" fill={INK} />}
+                <circle r="26" fill="#0f0f0e" />
               </g>
             </g>
           </g>
@@ -97,39 +93,16 @@ export function Kooshi({ mood = 'idle', persona, height, eyesOnly, mouthRef }: P
   );
 }
 
-const INK = '#0f0f0e';
-/** Drawn around 0,0 and as large as the usual pupil. */
-const PUPILS: Record<Persona, ReactNode> = {
-  // A keyhole: this one is a safe.
-  saver: <path d="M0-28a17 17 0 0 1 9 31.4L16 28H-16L-9 3.4A17 17 0 0 1 0-28Z" fill={INK} />,
-  host: (
-    <path
-      d="M0 27C-12 17-30 5-30-10-30-20-22-27-14-27-7-27-2-23 0-18 2-23 7-27 14-27 22-27 30-20 30-10 30 5 12 17 0 27Z"
-      fill={INK}
-    />
-  ),
-  shopper: (
-    <g fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round">
-      <path d="M17-23L-17 23" />
-      <circle cx="-17" cy="-15" r="8.5" />
-      <circle cx="17" cy="15" r="8.5" />
-    </g>
-  ),
-  blindfold: null,
-};
-
 /** Springs for the face, written straight to the SVG on every frame. */
 function animate(
   svg: SVGSVGElement,
   mood: { current: Mood },
   bounce: { current: number },
-  isAsleep: boolean,
 ): () => void {
   const eyes = [...svg.querySelectorAll<SVGPathElement>('[data-eye]')];
   const pupils = [...svg.querySelectorAll<SVGGElement>('[data-part="pupil"]')];
   const body = svg.querySelector('[data-part="body"]')!;
   const mouth = svg.querySelector('[data-part="mouth"]');
-  const hasShapes = !pupils[0].querySelector('circle:only-child');
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const face = { ...FACES[mood.current] };
@@ -187,11 +160,7 @@ function animate(
       shape.mouthLower += 7 * Math.sin(time * 19);
       shape.mouthWidth += 6 * Math.cos(time * 19);
     }
-    if (hasShapes) shape.eyeLower = Math.max(shape.eyeLower, 44);
-    if (isAsleep) {
-      shape.eyeUpper = -8;
-      shape.eyeLower = 19;
-    } else if (!isCalm && time % 4.2 > 4.05) {
+    if (!isCalm && time % 4.2 > 4.05) {
       shape.eyeUpper = 4;
       shape.eyeLower = 4;
     }
@@ -211,13 +180,13 @@ function animate(
     const ease = isCalm ? 1 : 1 - Math.exp(-dt * 11);
     look.x += (x - look.x) * ease;
     look.y += (y - look.y) * ease;
-    const reach = (EYE.radius - shape.pupil - 5) * (hasShapes ? 0.35 : 1);
+    const reach = EYE.radius - shape.pupil - 5;
     // Squinting from below pushes the pupils up so they stay visible.
     const lift = Math.max(0, EYE.radius - shape.eyeLower) * 0.45;
     pupils.forEach((pupil) =>
       pupil.setAttribute(
         'transform',
-        `translate(${Number(pupil.dataset.x) + look.x * reach} ${EYE.y - lift + look.y * reach * (lift ? 0.4 : 1)}) scale(${(shape.pupil / 26) * (hasShapes ? 0.82 : 1)})`,
+        `translate(${Number(pupil.dataset.x) + look.x * reach} ${EYE.y - lift + look.y * reach * (lift ? 0.4 : 1)}) scale(${shape.pupil / 26})`,
       ),
     );
     frame = requestAnimationFrame(draw);

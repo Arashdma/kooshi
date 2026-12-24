@@ -28,9 +28,7 @@ export async function importFiles(
         });
       } else {
         const statement = await readStatement(file);
-        const base = state.demo
-          ? { ...emptyState(), profile: state.profile, persona: state.persona }
-          : state;
+        const base = state.demo ? { ...emptyState(), profile: state.profile } : state;
         const added = onlyNew(base.transactions, statement.transactions);
         state = addStatement(base, statement, added);
         notices.push(describe(statement, added.length));

@@ -88,11 +88,10 @@ export function App() {
           hasStatements={month !== undefined}
           isReading={isReading}
           error={notices.find((n) => n.tone === 'error')?.detail}
-          onAnswers={(profile, persona) =>
+          onAnswers={(profile) =>
             update((s) => ({
               ...s,
               profile: { ...s.profile, ...profile },
-              persona: persona ?? s.persona,
               onboarded: true,
             }))
           }
@@ -103,7 +102,7 @@ export function App() {
           onPickFile={pickFile}
           onDemo={() => {
             setNotices([]);
-            update((s) => ({ ...demoState(), profile: s.profile, persona: s.persona }));
+            update((s) => ({ ...demoState(), profile: s.profile }));
           }}
         />
       </>
@@ -135,7 +134,6 @@ export function App() {
                   update((s) => ({
                     ...emptyState(),
                     profile: s.profile,
-                    persona: s.persona,
                     onboarded: true,
                   }))
                 }

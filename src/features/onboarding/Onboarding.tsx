@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kooshi, type Mood } from '../../components/Kooshi';
-import type { Persona, Profile } from '../../domain/types';
+import type { Profile } from '../../domain/types';
 import { centerOf, Crumbs, FlyingAnswer, type Point } from './effects';
-import { personaFor, PERSONAS, profileFor, questionsFor, type Answer } from './questions';
+import { profileFor, QUESTIONS, type Answer } from './questions';
 
-type Step = 'hello' | 'questions' | 'result' | 'file';
+type Step = 'hello' | 'questions' | 'file';
 
 interface Props {
   /** The questions were answered before; only a statement is missing. */
@@ -14,7 +14,7 @@ interface Props {
   hasStatements: boolean;
   isReading: boolean;
   error?: string;
-  onAnswers: (profile: Profile, persona?: Persona) => void;
+  onAnswers: (profile: Profile) => void;
   onDone: () => void;
   onPickFile: () => void;
   onDemo: () => void;
@@ -54,25 +54,18 @@ export function Onboarding({
     setMood('idle');
   }, [isReading, error]);
 
-  const questions = questionsFor(profileFor(answers));
-  const question = !isOnFile && step === 'questions' ? questions[answers.length] : undefined;
-  const persona = personaFor(answers);
-  const result = !isOnFile && step === 'result' && persona ? PERSONAS[persona] : undefined;
+  const question = !isOnFile && step === 'questions' ? QUESTIONS[answers.length] : undefined;
   const isEating = reply !== null;
 
-  const finishQuestions = () => {
-    setReply(null);
-    setMood('idle');
-    onAnswers(profileFor(answers), persona);
+  const finish = (given: Answer[]) => {
+    onAnswers(profileFor(given));
     if (hasStatements) onDone();
     else setStep('file');
   };
   const answer = (given: Answer) => {
     const next = [...answers, given];
     setAnswers(next);
-    if (next.length < questionsFor(profileFor(next)).length) return;
-    onAnswers(profileFor(next), personaFor(next));
-    setStep('result');
+    if (next.length === QUESTIONS.length) finish(next);
   };
 
   /** The pressed answer falls into Kooshi's mouth; Kooshi replies, and then the next step starts. */
@@ -108,12 +101,12 @@ export function Onboarding({
     if (isEating) return reply;
     if (isOnFile)
       return isReading ? 'هام هام هام…' : error ? 'اینو نتونستم بخورم.' : 'گشنمه! صورت‌حساب بده.';
-    return question?.text ?? result?.title ?? 'دنبال پولت می‌گردی؟';
+    return question?.text ?? 'دنبال پولت می‌گردی؟';
   };
   const face = (): Mood => {
     if (isEating || mood !== 'idle') return mood;
     if (isOnFile) return isReading ? 'chew' : error ? 'wow' : 'open';
-    return result ? 'happy' : 'idle';
+    return 'idle';
   };
   const line = speech();
 
@@ -123,12 +116,12 @@ export function Onboarding({
         <div className="flex h-9 w-full max-w-md shrink-0 items-center gap-5">
           {question && (
             <>
-              <Progress value={answers.length + 1} max={questions.length} />
+              <Progress value={answers.length + 1} max={QUESTIONS.length} />
               <button
                 type="button"
                 disabled={isEating}
                 className="min-h-9 text-muted hover:text-ink"
-                onClick={finishQuestions}
+                onClick={() => finish(answers)}
               >
                 رد کن
               </button>
@@ -165,7 +158,6 @@ export function Onboarding({
           <div className="mt-10">
             <Kooshi
               mood={face()}
-              persona={result && persona}
               height="clamp(140px, calc(100vh - 500px), 250px)"
               mouthRef={mouth}
             />
@@ -195,22 +187,6 @@ export function Onboarding({
                 {a.text}
               </AnswerButton>
             ))}
-            {result && (
-              <>
-                <p className="pb-3 text-center text-lg text-muted">{result.description}</p>
-                <AnswerButton primary onClick={() => (hasStatements ? onDone() : setStep('file'))}>
-                  خودمم!
-                </AnswerButton>
-                <QuietButton
-                  onClick={() => {
-                    setAnswers([]);
-                    setStep('questions');
-                  }}
-                >
-                  نه، من این نیستم
-                </QuietButton>
-              </>
-            )}
             {isOnFile && (
               <>
                 {error && <p className="text-center font-medium">{error}</p>}

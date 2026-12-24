@@ -6,7 +6,7 @@ const roundTrip = (value: unknown) => parseState(JSON.parse(JSON.stringify(value
 
 describe('parseState', () => {
   test('keeps a saved state as it was', () => {
-    expect(roundTrip(demoState())).toEqual({ ...demoState(), persona: undefined, profile: {} });
+    expect(roundTrip(demoState())).toEqual({ ...demoState(), profile: {} });
   });
   test.each([null, [], 'text', {}, { version: 3 }, { version: 99, transactions: [], rules: {} }])(
     'rejects %j',
@@ -26,7 +26,7 @@ describe('parseState', () => {
         'pos:1': { category: 'yachts', name: 'x' },
         'pos:2': { category: 'gifts', name: 7 },
       },
-      profile: { living: 'castle', homeAt: 99 },
+      profile: { living: 'castle', paidAt: 99 },
       budget: { groceries: 5 },
     });
     expect(state.transactions).toEqual([]);

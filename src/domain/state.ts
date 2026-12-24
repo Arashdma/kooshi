@@ -4,7 +4,6 @@ import type {
   CategoryId,
   ManualEntry,
   Override,
-  Persona,
   Profile,
   Rule,
   Transaction,
@@ -54,7 +53,6 @@ export function parseState(value: unknown): AppState {
       isCategory(id) && typeof name === 'string' && name ? name : null,
     ),
     profile: readProfile(profile),
-    persona: oneOf<Persona>(raw.persona, ['saver', 'host', 'shopper', 'blindfold']),
     onboarded: raw.onboarded === true,
     demo: raw.demo === true,
   };
@@ -127,15 +125,14 @@ function readManual(value: unknown): ManualEntry | null {
     month: label.month,
   };
 }
-function readProfile(raw: Raw): Profile {
-  const homeAt = Number(raw.homeAt);
-  return {
-    living: oneOf(raw.living, ['family', 'rent', 'own']),
-    day: oneOf(raw.day, ['commute', 'shifts', 'remote']),
-    homeAt: raw.homeAt !== undefined && homeAt >= 0 && homeAt <= 24 ? homeAt : undefined,
-    onTheWay: oneOf(raw.onTheWay, ['groceries', 'eatingOut', 'nothing']),
-  };
-}
+const readProfile = (raw: Raw): Profile => ({
+  living: oneOf(raw.living, ['family', 'rent', 'own']),
+  paidAt: oneOf(raw.paidAt, ['end', 'start', 'varies']),
+  instalments: oneOf(raw.instalments, ['some', 'none']),
+  sendsTo: oneOf(raw.sendsTo, ['family', 'savings', 'nobody']),
+  paidBy: oneOf(raw.paidBy, ['friends', 'customers', 'employer']),
+  onTheWay: oneOf(raw.onTheWay, ['groceries', 'eatingOut', 'nothing']),
+});
 
 /* ------------------------------ Older versions --------------------------- */
 
@@ -157,12 +154,6 @@ const V2_CATEGORIES: Record<string, CategoryId> = {
   income: 'income',
   save: 'savings',
   transfer: 'transfer',
-};
-const V2_PERSONAS: Record<string, Persona> = {
-  saver: 'saver',
-  host: 'host',
-  shop: 'shopper',
-  blind: 'blindfold',
 };
 
 function v2Category(id: unknown, name: unknown): CategoryId | undefined {
@@ -199,7 +190,6 @@ function upgradeFromV2(old: Raw): Raw {
     ownAccounts: old.own,
     ownerName: old.owner,
     categoryNames: Object.fromEntries(names),
-    persona: V2_PERSONAS[text(old.kind)],
     onboarded: old.txs.length > 0 && old.demo !== true,
     demo: old.demo,
   };

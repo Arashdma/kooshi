@@ -56,7 +56,10 @@ export function identify(state: Rules): Entry[] {
 
     const month =
       override?.month ??
-      defaultMonth(transaction, answer?.category === 'income' || !!rule?.forNextMonth);
+      defaultMonth(
+        transaction,
+        !!rule?.forNextMonth || (answer?.category === 'income' && state.profile.paidAt !== 'start'),
+      );
     return answer
       ? { ...base, month, known: true, category: answer.category, name: answer.name }
       : { ...base, month, known: false, unusual };
@@ -199,7 +202,7 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
     return { category: 'transfer', name: 'فقط رد شد', reason: 'همان روز همین مبلغ برگشته' };
   if (state.ownerName && (payee.person ?? entry.text).includes(state.ownerName))
     return { category: 'transfer', name: 'حساب خودم', reason: 'به نام خودت' };
-  if (amount > 0) return suggestDeposit(entry, sameDay);
+  if (amount > 0) return suggestDeposit(entry, sameDay, state.profile);
 
   const twin =
     payee.key.startsWith('net:') &&
@@ -208,11 +211,12 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   return (
     suggestMonthly(entry, all) ??
     suggestRent(entry, all, state.profile) ??
+    suggestRegular(entry, state.profile) ??
     (payee.key.startsWith('pos:') ? suggestByRoutine(entry, state.profile) : undefined)
   );
 }
 
-function suggestDeposit(entry: UnknownEntry, sameDay: Entry[]): Suggestion {
+function suggestDeposit(entry: UnknownEntry, sameDay: Entry[], { paidBy }: Profile): Suggestion {
   const refunded = sameDay.find(
     (e): e is KnownEntry =>
       e.known && e.amount < 0 && Math.abs(-e.amount - entry.amount) < entry.amount * 0.02,
@@ -223,7 +227,8 @@ function suggestDeposit(entry: UnknownEntry, sameDay: Entry[]): Suggestion {
       name: `برگشت پول ${refunded.name}`.trim(),
       reason: 'نزدیک به خرید همان روز',
     };
-  return entry.amount < 2 * MILLION_TOMAN
+  if (paidBy === 'customers') return { category: 'income', name: 'مشتری', reason: '' };
+  return entry.amount < 2 * MILLION_TOMAN && paidBy !== 'employer'
     ? { category: 'eatingOut', name: 'دُنگ دوستان', reason: 'از خرج رستوران کم می‌شود' }
     : { category: 'income', reason: '' };
 }
@@ -270,6 +275,24 @@ function suggestRent(
   return { category: 'home', name: 'اجاره', reason: 'انتقال بزرگ سر ماه' };
 }
 
+/** Payments the user told us they make every month, before there is a last month to compare with. */
+function suggestRegular(
+  { payee, amount }: UnknownEntry,
+  { sendsTo, instalments }: Profile,
+): Suggestion | undefined {
+  if (-amount < MILLION_TOMAN) return undefined;
+  if (payee.key.startsWith('card:') || payee.key.startsWith('iban:')) {
+    if (sendsTo === 'family') return { category: 'family', reason: 'گفتی به خانواده پول می‌زنی' };
+    if (sendsTo === 'savings')
+      return { category: 'savings', name: 'پس‌انداز', reason: 'گفتی پس‌انداز می‌کنی' };
+  }
+  // The bank takes instalments itself, so there is no shop, card or person.
+  const isWithdrawal = payee.key === '' && !payee.person;
+  return isWithdrawal && instalments === 'some'
+    ? { category: 'instalments', name: 'قسط', reason: 'گفتی قسط داری' }
+    : undefined;
+}
+
 /** Uses what the user told us about their day to guess small in-store purchases. */
 export function suggestByRoutine(
   entry: Pick<Transaction, 'date' | 'time' | 'amount'>,
@@ -280,21 +303,13 @@ export function suggestByRoutine(
     ? Number(entry.time.slice(0, 2)) + Number(entry.time.slice(3)) / 60
     : null;
   if (hour !== null) {
-    const isWorkday = weekdayIndex(entry.date) < 5;
-    const { day, homeAt, onTheWay } = profile;
-    if (
-      day === 'commute' &&
-      isWorkday &&
-      homeAt !== undefined &&
-      hour >= homeAt - 2 &&
-      hour <= homeAt + 1 &&
-      size < 2 * MILLION_TOMAN
-    ) {
-      if (onTheWay === 'groceries' || onTheWay === 'eatingOut')
+    const { onTheWay } = profile;
+    if ((onTheWay === 'groceries' || onTheWay === 'eatingOut') && weekdayIndex(entry.date) < 5) {
+      if (hour >= 16 && hour < 20.5 && size < 2 * MILLION_TOMAN)
         return { category: onTheWay, reason: 'سر راه خونه' };
+      if (hour >= 12 && hour < 15 && size < MILLION_TOMAN)
+        return { category: 'eatingOut', reason: 'وقت ناهار' };
     }
-    if (day === 'commute' && isWorkday && hour >= 12 && hour < 15 && size < MILLION_TOMAN)
-      return { category: 'eatingOut', reason: 'وقت ناهار' };
     if (hour >= 20.5 || hour < 3) return { category: 'eatingOut', reason: 'آخر شب' };
   }
   return size < MILLION_TOMAN / 2 ? { category: 'groceries', reason: 'خرید ریز' } : undefined;

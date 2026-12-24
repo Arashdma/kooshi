@@ -1,30 +1,15 @@
 import { expect, test } from 'vitest';
-import {
-  personaFor,
-  profileFor,
-  QUESTIONS,
-  questionsFor,
-  type Answer,
-} from '../src/features/onboarding/questions';
+import { emptyState, parseState } from '../src/domain/state';
+import { profileFor, QUESTIONS } from '../src/features/onboarding/questions';
 
-/** Every way through the questions. */
-function* paths(answers: Answer[] = []): Generator<Answer[]> {
-  const next = questionsFor(profileFor(answers))[answers.length];
-  if (!next) return yield answers;
-  for (const answer of next.answers) yield* paths([...answers, answer]);
-}
-const all = [...paths()];
-
-test('only commuters are asked about the way home', () => {
-  const lengths = new Set(all.map((p) => `${profileFor(p).day}:${p.length}`));
-  expect([...lengths].sort()).toEqual([
-    `commute:${QUESTIONS.length}`,
-    `remote:${QUESTIONS.length - 2}`,
-    `shifts:${QUESTIONS.length - 2}`,
-  ]);
+test('each question settles one thing the app uses', () => {
+  const settled = QUESTIONS.map((q) => new Set(q.answers.flatMap((a) => Object.keys(a.profile))));
+  expect(settled.every((keys) => keys.size === 1)).toBe(true);
+  expect(new Set(settled.flatMap((keys) => [...keys])).size).toBe(QUESTIONS.length);
 });
-test('every path ends in a persona and each persona is within reach', () => {
-  const counts = Map.groupBy(all, (p) => personaFor(p));
-  expect([...counts.keys()].sort()).toEqual(['blindfold', 'host', 'saver', 'shopper']);
-  for (const list of counts.values()) expect(list.length / all.length).toBeGreaterThan(0.1);
+test('every answer survives being saved', () => {
+  for (const answer of QUESTIONS.flatMap((q) => q.answers)) {
+    const state = { ...emptyState(), profile: profileFor([answer]) };
+    expect(parseState(JSON.parse(JSON.stringify(state))).profile).toEqual(answer.profile);
+  }
 });
