@@ -4,5 +4,7 @@ export const LINKS = {
   farsify: 'https://farsifyui.ir/',
   estedad: 'https://fonts.google.com/specimen/Estedad',
   email: 'mailto:arashdma@gmail.com?subject=Kooshi',
+  telegram: 'https://t.me/arashdma',
+  releases: 'https://github.com/Arashdma/kooshi/releases/latest',
   author: 'https://arashdma.github.io/Arashdma-Portfolio/',
 };

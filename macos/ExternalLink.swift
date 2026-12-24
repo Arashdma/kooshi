@@ -5,6 +5,8 @@ import AppKit
 enum ExternalLink {
     static let allowed: Set<String> = [
         "mailto:arashdma@gmail.com?subject=Kooshi",
+        "https://t.me/arashdma",
+        "https://github.com/Arashdma/kooshi/releases/latest",
         "https://vibefarsi.ir/",
         "https://farsifyui.ir/",
         "https://fonts.google.com/specimen/Estedad",

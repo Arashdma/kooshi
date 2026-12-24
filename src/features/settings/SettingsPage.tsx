@@ -10,9 +10,6 @@ import { Button, buttonClass } from '../../components/Button';
 import { Credits } from './Credits';
 import { LINKS } from './links';
 
-/** Shown too, for people without a mail app. */
-const EMAIL = LINKS.email.replace(/^mailto:|\?.*$/g, '');
-
 interface Props {
   onBackup: () => void;
   onRestore: () => void;
@@ -45,15 +42,15 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
             ذخیره کن
           </Button>
         </Setting>
-        <Setting
-          icon={Mail}
-          title="تماس با ما"
-          detail={
-            <>
-              ایرادی دیدی یا ایده‌ای داری؟ <bdi className="selectable">{EMAIL}</bdi>
-            </>
-          }
-        >
+        <Setting icon={Mail} title="تماس با ما" detail="ایرادی دیدی یا ایده‌ای داری؟">
+          <a
+            href={LINKS.telegram}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass('outline')}
+          >
+            پیام در تلگرام
+          </a>
           <a href={LINKS.email} className={buttonClass('outline')}>
             ایمیل بزن
           </a>
@@ -72,7 +69,7 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
 interface SettingProps {
   icon: LucideIcon;
   title: string;
-  detail: ReactNode;
+  detail: string;
   children: ReactNode;
 }
 function Setting({ icon: Icon, title, detail, children }: SettingProps) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Kooshi } from '../../components/Kooshi';
+import { toPersianDigits } from '../../domain/text';
 import { LINKS } from './links';
 
 const THANKS = [
@@ -83,6 +84,17 @@ export function Credits() {
           className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
         >
           آرش دامن‌افشان
+        </a>
+      </p>
+      <p className="mt-2 text-sm text-muted">
+        نسخه‌ی {toPersianDigits(__VERSION__)}،{' '}
+        <a
+          href={LINKS.releases}
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-line-strong underline-offset-4 hover:text-ink"
+        >
+          تازه‌ترش اومده؟
         </a>
       </p>
     </section>

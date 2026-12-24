@@ -71,7 +71,11 @@ export function App() {
     setIsReading(true);
     setNotices([]);
     const result = await importFiles(files, latest.current);
-    if (result.state !== latest.current) commit(result.state);
+    if (result.state !== latest.current) {
+      commit(result.state);
+      // Coming from onboarding or a backup, the report is what there is to see.
+      if (!month || files.some(isBackup)) show('report');
+    }
     setNotices(result.notices);
     setIsReading(false);
   };
@@ -147,6 +151,7 @@ export function App() {
           onDemo={() => {
             setNotices([]);
             update((s) => ({ ...demoState(), profile: s.profile }));
+            show('report');
           }}
         />
       </>

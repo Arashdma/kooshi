@@ -41,6 +41,7 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(process.env.npm_package_version) },
   plugins: [react(), tailwind(), viteSingleFile(), contentSecurityPolicy()],
   build: { target: 'safari17.4', assetsInlineLimit: Infinity, chunkSizeWarningLimit: Infinity },
   test: { include: ['tests/**/*.test.ts'] },
