@@ -88,3 +88,62 @@ describe('onlyNew', () => {
     expect(onlyNew([a], [a, twin])).toEqual([twin]);
   });
 });
+
+describe('the way each bank names its columns', () => {
+  const amounts = (csv: string) => parseCsv(csv, 'x.csv').transactions.map((t) => t.amount);
+  test('Mellat', () => {
+    const csv = `بانک ملت
+تاریخ,زمان,شماره سریال,شرح,واریز کننده/ ذینفع,شناسه واریز,مبلغ گردش بدهکار,مبلغ گردش بستانکار,مانده
+1405/09/02,18:05:09,12,کارت,علی نمونه,-,"1,000",0,"9,000"
+1405/09/01,10:00:00,11,واریز,,-,0,"10,000","10,000"
+,,,مجموع,,,"1,000","10,000",`;
+    const { bank, transactions, skippedRows } = parseCsv(csv, 'x.csv');
+    expect(bank).toBe('ملت');
+    expect(skippedRows).toBe(0);
+    expect(transactions[0]).toMatchObject({ amount: -1000, text: 'کارت بنام: علی نمونه' });
+  });
+  test('Melli, with one amount and a type', () =>
+    expect(
+      amounts('ردیف;تاریخ;نوع;مبلغ;شرح\n1;1405/09/01;واریز;500;الف\n2;1405/09/01;برداشت;200;ب'),
+    ).toEqual([500, -200]));
+  test('without any sign, the balance tells', () =>
+    expect(
+      amounts('تاریخ,شرح,مبلغ,مانده\n14050901,الف,500,500\n14050902,ب,200,300\n14050903,پ,50,350'),
+    ).toEqual([500, -200, 50]));
+  test('an IBAN names the bank', () =>
+    expect(
+      parseCsv(
+        'IR12 0190 0000 0000 0000 0000 01\nتاریخ,شرح,برداشت,واریز\n1405/09/01,الف,1,',
+        'x.csv',
+      ).bank,
+    ).toBe('صادرات'));
+  test('warns when balances do not add up', () =>
+    expect(
+      parseCsv(
+        'تاریخ,شرح,برداشت,واریز,مانده\n1405/09/01,الف,1,,9\n1405/09/02,ب,1,,5\n1405/09/03,پ,1,,2',
+        'x.csv',
+      ).totals,
+    ).toBe('mismatch'));
+});
+
+test('puts letters and two-line headings of a PDF back together', () => {
+  const letters = (text: string, right: number, y: number) =>
+    [...text].map((letter, i) => ({ text: letter, x: right - (i + 1) * 5, y, width: 5 }));
+  const page = [
+    ...letters('تاریخ', 500, 57),
+    ...letters('شرح', 400, 57),
+    ...letters('مبلغ', 300, 50),
+    ...letters('بدهکار', 300, 64),
+    ...letters('مبلغ', 200, 50),
+    ...letters('بستانکار', 200, 64),
+    ...letters('مانده', 100, 57),
+    { text: '1405/09/01', x: 455, y: 80, width: 45 },
+    ...letters('نان', 400, 80),
+    { text: '700', x: 280, y: 80, width: 15 },
+    { text: '0', x: 180, y: 80, width: 5 },
+    { text: '300', x: 80, y: 80, width: 15 },
+  ];
+  expect(parsePages([page], 'x.pdf').transactions).toMatchObject([
+    { date: '1405/09/01', text: 'نان', amount: -700, balance: 300 },
+  ]);
+});

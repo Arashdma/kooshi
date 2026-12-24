@@ -9,6 +9,7 @@ export function normalize(value: unknown): string {
     .replace(/[٠-٩]/g, (d) => String(ARABIC.indexOf(d)))
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
+    .replace(/[ھہە]/g, 'ه')
     .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
     .replace(/[\u200c\s]+/g, ' ')
     .trim();

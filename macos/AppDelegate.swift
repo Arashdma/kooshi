@@ -215,7 +215,8 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = [
-            .pdf, .commaSeparatedText, .tabSeparatedText, .plainText, .json, Self.backupType,
+            .pdf, .spreadsheet, .commaSeparatedText, .tabSeparatedText, .plainText, .html, .xml, .json,
+            Self.backupType,
         ]
         let answer = FileAnswer { [weak self] urls in
             completionHandler(urls?.isEmpty == false ? urls : nil)

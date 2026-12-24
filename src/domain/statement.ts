@@ -1,4 +1,7 @@
-/** Reads bank statements. Input is positioned text (PDF) or CSV; output is a list of transactions. */
+/** Reads bank statements. Input is positioned text (PDF) or a table; output is a list of transactions. */
+import { bankName } from './banks';
+import { readDate, readTime } from './dates';
+import type { Table } from './spreadsheet';
 import type { Transaction } from './types';
 import { normalize, parseNumber } from './text';
 
@@ -24,6 +27,7 @@ export interface Statement {
 type Column =
   | 'row'
   | 'time'
+  | 'gregorian'
   | 'date'
   | 'document'
   | 'cheque'
@@ -35,27 +39,34 @@ type Column =
   | 'amount'
   | 'type'
   | 'description'
+  | 'party'
   | 'note';
 type Cells = Partial<Record<Column, string>>;
 
-/** Order matters: the first matching pattern wins. */
+/**
+ * What banks call their columns. There is no common standard, but the words are few.
+ * Order matters: the first matching pattern wins.
+ */
 const HEADERS: [Column, RegExp][] = [
-  ['row', /^(ردیف|#)$/],
-  ['time', /^(ساعت|زمان)$/],
-  ['date', /^تاریخ/],
-  ['document', /^شماره (سند|پیگیری)/],
+  ['row', /^(ردیف|#|row)$/i],
+  ['time', /^(ساعت|زمان)|^time/i],
+  ['gregorian', /^تاریخ.*میلادی/],
+  ['date', /^تاریخ|^(transaction )?date/i],
+  ['type', /^(نوع|ماهیت)|^بد ?\/ ?بس|^type/i],
+  ['document', /^(شماره )?(سند|پیگیری|سریال)|^شماره فیش/],
   ['cheque', /شماره (برگه|چک)/],
-  ['reference', /^شماره مرجع|^کد (پیگیری|رهگیری)/],
-  ['branch', /^شعبه/],
-  ['deposit', /واریز|بستانکار/],
-  ['withdrawal', /برداشت|بدهکار/],
-  ['balance', /^مانده|^موجودی/],
-  ['amount', /^مبلغ/],
-  ['type', /^نوع تراکنش/],
-  ['description', /^(شرح|عنوان|بابت)/],
-  ['note', /^توضیحات/],
+  ['reference', /^شناسه|^شماره (مرجع|ارجاع)|^کد (پیگیری|رهگیری|مرجع|ارجاع)/],
+  ['party', /واریز ?کننده|ذی ?نفع|^(نام )?(طرف|گیرنده|فرستنده)/],
+  ['branch', /^((کد|نام) )?شعبه/],
+  ['deposit', /واریز|بستانکار|^(credit|deposit)/i],
+  ['withdrawal', /برداشت|بدهکار|^(debit|withdrawal)/i],
+  ['balance', /^(مبلغ )?(مانده|موجودی)|^balance/i],
+  ['amount', /^مبلغ|^amount/i],
+  ['description', /^(شرح|عنوان|بابت)|^description/i],
+  ['note', /^(توضیحات|اطلاعات تکمیلی|یادداشت)/],
 ];
-const JALALI_DATE = /(1[34]\d\d)[/\-.](\d{1,2})[/\-.](\d{1,2})/;
+/** Columns whose text belongs together when a bank has several of them. */
+const WORDS: ReadonlySet<Column> = new Set(['description', 'note', 'party']);
 const HEADER_SNIFF_LENGTH = 900;
 
 function headerColumn(cell: string): Column | null {
@@ -64,28 +75,128 @@ function headerColumn(cell: string): Column | null {
   return HEADERS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 const hasRequiredColumns = (has: (c: Column) => boolean) =>
-  has('date') &&
-  (has('description') || has('type')) &&
+  (has('date') || has('gregorian')) &&
+  (has('description') || has('type') || has('note')) &&
   ((has('deposit') && has('withdrawal')) || has('amount'));
 
 /* ---------------------------------- PDF ---------------------------------- */
 
 type Placed = PositionedText & { center: number };
 
+type PageReader = (item: Placed, columns: HeaderCell[]) => HeaderCell;
+/** `column` is null for a heading we do not use; its cells must not leak into the neighbours. */
+interface HeaderCell extends Placed {
+  column: Column | null;
+}
+
+/**
+ * Banks make PDFs in many ways: some store every letter on its own, some store Persian back to front,
+ * and cells can be centred or lined up at an edge. Running balances show which reading is right.
+ */
 export function parsePages(pages: PositionedText[][], fileName: string): Statement {
-  let columns: Map<Column, number> | null = null;
+  const joined = pages.map(joinPieces);
+  const unreversed = pages.map((page) =>
+    joinPieces(page.map((i) => ({ ...i, text: unreverse(i.text) }))),
+  );
+  let best: (Statement & { fits: number }) | null = null;
+  for (const version of [pages, joined, unreversed])
+    for (const [reach, read] of LAYOUTS) {
+      const statement = readPages(version, fileName, reach, read);
+      if (statement.transactions.length && statement.totals === 'match') return statement;
+      const isBetter =
+        !best ||
+        statement.fits > best.fits ||
+        (statement.fits === best.fits && !best.transactions.length);
+      if (isBetter) best = statement;
+    }
+  return best!;
+}
+
+/** Half the height of the heading, for headings of one line and more. */
+const ONE_LINE = 6;
+const TWO_LINES = 11;
+const THREE_LINES = 16;
+const LAYOUTS: [number, PageReader][] = [
+  [ONE_LINE, (item, columns) => nearestCentre(item, columns)],
+  [TWO_LINES, (item, columns) => nearestCentre(item, columns)],
+  [THREE_LINES, (item, columns) => nearestCentre(item, columns)],
+  [ONE_LINE, (item, columns) => nearestEdge(item, columns)],
+  [TWO_LINES, (item, columns) => nearestEdge(item, columns)],
+  [THREE_LINES, (item, columns) => nearestEdge(item, columns)],
+];
+
+/** Turns «خیرات» back into «تاریخ». Numbers and Latin words inside are already in order. */
+const unreverse = (text: string) =>
+  hasPersian(text)
+    ? [...text.normalize('NFKC')]
+        .reverse()
+        .join('')
+        .replace(/[\d۰-۹٠-٩A-Za-z][\d۰-۹٠-٩A-Za-z,.:/-]*/g, (run) => [...run].reverse().join(''))
+    : text;
+const hasPersian = (text: string) => /[آ-ی]/.test(normalize(text));
+
+const LETTER_GAP = 0.9;
+const WORD_GAP = 4.5;
+/** Puts letters and words that stand side by side on a line back together. */
+function joinPieces(page: PositionedText[]): PositionedText[] {
+  const lines: PositionedText[][] = [];
+  for (const piece of page.filter((i) => i.text.trim()).sort((a, b) => a.y - b.y)) {
+    const line = lines.at(-1);
+    if (line && piece.y - line[0].y < 2.5) line.push(piece);
+    else lines.push([piece]);
+  }
+  return lines.flatMap((line) => {
+    const cells: PositionedText[][] = [];
+    for (const piece of line.sort((a, b) => b.x + b.width - (a.x + a.width))) {
+      const previous = cells.at(-1)?.at(-1);
+      if (previous && previous.x - (piece.x + piece.width) < WORD_GAP) cells.at(-1)!.push(piece);
+      else cells.push([piece]);
+    }
+    return cells.map(joinCell);
+  });
+}
+
+/** Persian runs from right to left, but numbers and Latin words inside it from left to right. */
+function joinCell(pieces: PositionedText[]): PositionedText {
+  const runs: PositionedText[][] = [];
+  for (const piece of pieces) {
+    const run = runs.at(-1);
+    if (run && !hasPersian(piece.text) && !hasPersian(run[0].text)) run.unshift(piece);
+    else runs.push([piece]);
+  }
+  const right = (i: PositionedText) => i.x + i.width;
+  let text = '';
+  let last: PositionedText | undefined;
+  for (const piece of runs.flat()) {
+    const gap = last && Math.max(last.x - right(piece), piece.x - right(last));
+    text += (gap !== undefined && gap > LETTER_GAP ? ' ' : '') + piece.text;
+    last = piece;
+  }
+  const x = Math.min(...pieces.map((i) => i.x));
+  return { text, x, y: pieces[0].y, width: Math.max(...pieces.map(right)) - x };
+}
+
+function readPages(pages: PositionedText[][], fileName: string, reach: number, read: PageReader) {
+  let columns: HeaderCell[] | null = null;
   const rows: Cells[] = [];
+  let preface = '';
   for (const page of pages) {
     const items: Placed[] = page
       .filter((i) => i.text.trim())
       .map((i) => ({ ...i, center: i.x + i.width / 2 }));
-    const header = findHeader(items);
+    const header = findHeader(items, reach);
+    if (header && !columns)
+      preface = items
+        .filter((i) => i.y < header.top)
+        .map((i) => i.text)
+        .join(' ');
     if (header) columns = header.columns;
     if (columns)
       rows.push(
         ...readRows(
           items.filter((i) => i.y > (header?.bottom ?? -1)),
           columns,
+          read,
         ),
       );
   }
@@ -99,45 +210,98 @@ export function parsePages(pages: PositionedText[][], fileName: string): Stateme
     ),
     fileName,
     readSummary(pages[0] ?? []),
+    normalize(preface),
   );
 }
 
-function findHeader(items: Placed[]) {
-  for (const anchor of items) {
-    if (headerColumn(anchor.text) !== 'date') continue;
-    const columns = new Map<Column, number>();
-    for (const item of items) {
-      const column = Math.abs(item.y - anchor.y) < 6 ? headerColumn(item.text) : null;
-      if (column && !columns.has(column)) columns.set(column, item.center);
+function findHeader(items: Placed[], reach: number) {
+  for (const anchor of items.filter(isDateHeading)) {
+    const line = items.filter(
+      (i) => Math.abs(i.y - anchor.y) < reach && !/\d/.test(normalize(i.text)),
+    );
+    const columns = stackLines(line).map((cell) => ({ ...cell, column: headerColumn(cell.text) }));
+    const seen = new Set<Column>();
+    for (const cell of columns) {
+      if (!cell.column) continue;
+      if (seen.has(cell.column) && !WORDS.has(cell.column)) cell.column = null;
+      else seen.add(cell.column);
     }
-    if (hasRequiredColumns((c) => columns.has(c))) return { columns, bottom: anchor.y + 4 };
+    if (!hasRequiredColumns((c) => seen.has(c))) continue;
+    // «مبلغ» can be a second line of the heading above separate columns for in and out.
+    if (seen.has('deposit') && seen.has('withdrawal'))
+      for (const cell of columns) if (cell.column === 'amount') cell.column = null;
+    return {
+      columns,
+      top: anchor.y - reach,
+      bottom: Math.max(...line.map((i) => i.y)) + 3,
+    };
   }
   return null;
 }
 
-/** Cells are centred under their header, so each piece of text belongs to the nearest header. */
-function columnOf(item: Placed, columns: Map<Column, number>): Column {
-  const [nearest] = [...columns].reduce((best, c) =>
-    Math.abs(c[1] - item.center) < Math.abs(best[1] - item.center) ? c : best,
+/** Joins the two lines of one heading, which stand above each other. */
+function stackLines(items: Placed[]): Placed[] {
+  const cells: Placed[] = [];
+  for (const item of items.toSorted((a, b) => a.y - b.y)) {
+    const above = cells.find(
+      (c) => item.y - c.y > 2 && item.x < c.x + c.width && c.x < item.x + item.width,
+    );
+    if (!above) {
+      cells.push({ ...item });
+      continue;
+    }
+    const x = Math.min(above.x, item.x);
+    const width = Math.max(above.x + above.width, item.x + item.width) - x;
+    Object.assign(above, { text: `${above.text} ${item.text}`, x, width, center: x + width / 2 });
+  }
+  return cells;
+}
+const isDateHeading = (item: Placed) =>
+  ['date', 'gregorian'].includes(headerColumn(item.text) ?? '');
+/** Cells are centred under their heading. */
+const nearestCentre: PageReader = (item, columns) =>
+  nearest(columns, (c) => Math.abs(c.center - item.center));
+/** Cells line up with their heading at the centre, the right or the left. */
+const nearestEdge: PageReader = (item, columns) =>
+  nearest(columns, (c) =>
+    Math.min(
+      Math.abs(c.center - item.center),
+      Math.abs(c.x - item.x),
+      Math.abs(c.x + c.width - item.x - item.width),
+    ),
   );
+const nearest = (columns: HeaderCell[], distance: (c: HeaderCell) => number) =>
+  columns.reduce((best, c) => (distance(c) < distance(best) ? c : best));
+
+function columnOf(item: Placed, columns: HeaderCell[], read: PageReader): Column | null {
+  const { column } = read(item, columns);
   // A short last line of a description can drift under a neighbouring number column.
-  const isNumberColumn = nearest === 'document' || nearest === 'reference' || nearest === 'cheque';
-  return isNumberColumn && columns.has('description') && /[آ-ی]/.test(normalize(item.text))
+  const isNumberColumn = column === 'document' || column === 'reference' || column === 'cheque';
+  return isNumberColumn && columns.some((c) => c.column === 'description') && hasPersian(item.text)
     ? 'description'
-    : nearest;
+    : column;
 }
 
-function readRows(items: Placed[], columns: Map<Column, number>): Cells[] {
-  const cells = items.map((item) => ({ ...item, column: columnOf(item, columns) }));
+function readRows(items: Placed[], columns: HeaderCell[], read: PageReader): Cells[] {
+  const cells = items.map((item) => ({ ...item, column: columnOf(item, columns, read) }));
   const numbered = cells.filter((c) => c.column === 'row' && /^\d+$/.test(normalize(c.text)));
-  const dated = cells.filter((c) => c.column === 'date' && JALALI_DATE.test(normalize(c.text)));
+  const dated = cells.filter(
+    (c) => (c.column === 'date' || c.column === 'gregorian') && readDate(normalize(c.text)),
+  );
   const anchors = numbered.length >= dated.length ? numbered : dated;
   if (!anchors.length) return [];
 
   const tops = anchors.map((a) => a.y).sort((a, b) => a - b);
   const rowHeight = Math.max(30, ...tops.slice(1).map((y, i) => y - tops[i]));
   const rows = anchors.map((a) => ({ y: a.y, cells: [] as typeof cells }));
+  // The line with the totals, under the last row.
+  const end = Math.min(
+    ...cells
+      .filter((c) => c.y > tops.at(-1)! + 2 && /^(جمع|مجموع)/.test(normalize(c.text)))
+      .map((c) => c.y - 3),
+  );
   for (const cell of cells) {
+    if (cell.y > end) continue;
     const row = rows.reduce((best, r) =>
       Math.abs(r.y - cell.y) < Math.abs(best.y - cell.y) ? r : best,
     );
@@ -147,7 +311,7 @@ function readRows(items: Placed[], columns: Map<Column, number>): Cells[] {
     const result: Cells = {};
     row.cells.sort((a, b) => a.y - b.y || b.x - a.x); // top to bottom, right to left
     for (const { column, text } of row.cells)
-      result[column] = result[column] ? `${result[column]} ${text}` : text;
+      if (column) result[column] = result[column] ? `${result[column]} ${text}` : text;
     return result;
   });
 }
@@ -175,45 +339,74 @@ function readSummary(page: PositionedText[]): Summary {
   return { deposits: total('واریز'), withdrawals: total('برداشت'), ownerName };
 }
 
-/* ---------------------------------- CSV ---------------------------------- */
+/* ------------------------------ CSV and Excel ---------------------------- */
 
-export function parseCsv(content: string, fileName: string): Statement {
-  const table = splitCsv(content);
-  const headerIndex = table.findIndex((cells) => {
+const NO_SUMMARY: Summary = { deposits: null, withdrawals: null, ownerName: '' };
+
+export const parseCsv = (content: string, fileName: string) =>
+  parseTable(splitCsv(content), fileName);
+
+/** A workbook can have cover sheets; the statement is the one with the most transactions. */
+export const parseSheets = (sheets: Table[], fileName: string): Statement =>
+  sheets
+    .map((sheet) => parseTable(sheet, fileName))
+    .reduce(
+      (best, s) => (s.transactions.length > best.transactions.length ? s : best),
+      buildStatement([], '', fileName, NO_SUMMARY, ''),
+    );
+
+function parseTable(table: Table, fileName: string): Statement {
+  const isHeader = (cells: string[]) => {
     const found = new Set(cells.map(headerColumn));
     return hasRequiredColumns((c) => found.has(c));
-  });
-  const noSummary: Summary = { deposits: null, withdrawals: null, ownerName: '' };
-  if (headerIndex < 0)
-    return buildStatement([], normalize(content.slice(0, 5000)), fileName, noSummary);
+  };
+  const headerIndex = table.findIndex(isHeader);
+  const above = table.slice(0, Math.max(0, headerIndex));
+  const textOf = (rows: Table) => normalize(rows.flat().join(' '));
+  if (headerIndex < 0) return buildStatement([], '', fileName, NO_SUMMARY, '');
+
   const header = table[headerIndex].map(headerColumn);
+  const isTotal = (cells: string[]) => cells.some((c) => /^(جمع|مجموع|کل )/.test(normalize(c)));
   const rows = table
     .slice(headerIndex + 1)
-    .filter((cells) => cells.some((c) => c.trim()))
-    .map((cells) => {
-      const row: Cells = {};
-      cells.forEach((cell, i) => {
-        const column = header[i];
-        if (column && cell.trim() && !(column in row)) row[column] = cell;
-      });
-      return row;
-    });
+    .filter((cells) => cells.some((c) => c?.trim()) && !isHeader(cells))
+    .map((cells) => ({ cells, row: toCells(cells, header) }))
+    .filter(({ cells, row }) => row.date || row.gregorian || !isTotal(cells))
+    .map(({ row }) => row);
   return buildStatement(
     rows,
-    normalize(
-      table
-        .slice(0, headerIndex + 1)
-        .flat()
-        .join(' '),
-    ),
+    textOf(table.slice(0, headerIndex + 1)),
     fileName,
-    noSummary,
+    { ...NO_SUMMARY, ownerName: ownerAbove(above) },
+    textOf(above),
   );
+}
+
+function toCells(cells: string[], header: (Column | null)[]): Cells {
+  const row: Cells = {};
+  cells.forEach((cell, i) => {
+    const column = header[i];
+    if (!column || !cell?.trim()) return;
+    if (!(column in row)) row[column] = cell;
+    else if (WORDS.has(column)) row[column] += ` ${cell}`;
+  });
+  return row;
+}
+
+/** «نام صاحب حساب» with the name in the same cell or in the next one. */
+function ownerAbove(table: Table): string {
+  for (const cells of table)
+    for (const [i, cell] of cells.entries()) {
+      const label = normalize(cell).match(/^نام (?:صاحب حساب|و نام خانوادگی|مشتری) ?:? ?(.*)$/);
+      const name = label && (label[1] || normalize(cells.slice(i + 1).find((c) => c?.trim())));
+      if (name) return name.split(' ').slice(0, 2).join(' ');
+    }
+  return '';
 }
 
 function splitCsv(content: string): string[][] {
   const count = (char: string) => content.split(char).length;
-  const separator = count('\t') > count(',') ? '\t' : ',';
+  const separator = ['\t', ';', '|'].reduce((best, c) => (count(c) > count(best) ? c : best), ',');
   const rows: string[][] = [[]];
   let cell = '';
   let quoted = false;
@@ -245,14 +438,19 @@ function buildStatement(
   fullText: string,
   fileName: string,
   summary: Summary,
-): Statement {
+  /** The text above the table, where a bank may write its name. */
+  preface: string,
+): Statement & { fits: number } {
   const rialPerUnit = /تومان/.test(fullText) && !/ریال/.test(fullText) ? 10 : 1;
   const top = fullText.slice(0, HEADER_SNIFF_LENGTH);
-  const account = top.match(/(?:^|\D)(\d{24})(?!\d)/)?.[1] ?? '';
-  const bank = bankName(account, top) || fileName;
-  const transactions = rows
-    .map((row) => toTransaction(row, rialPerUnit, bank))
-    .filter((t) => t !== null);
+  const account =
+    top.match(/(?:^|\D)(\d{24})(?!\d)/)?.[1] ??
+    top.match(/IR ?((?:\d ?){24})(?!\d)/i)?.[1].replaceAll(' ', '') ??
+    '';
+  const bank = bankName(account, top, preface) || fileName;
+  const drafts = rows.map(toDraft).filter((d) => d !== null);
+  const fits = checkBalances(drafts);
+  const transactions = drafts.map((draft) => toTransaction(draft, rialPerUnit, bank));
   const sum = (sign: 1 | -1) =>
     transactions.reduce((total, t) => total + Math.max(0, t.amount * sign), 0);
   const { deposits, withdrawals, ownerName } = summary;
@@ -261,7 +459,12 @@ function buildStatement(
     withdrawals !== null &&
     deposits * rialPerUnit === sum(1) &&
     withdrawals * rialPerUnit === sum(-1);
-  const totals = !deposits || !withdrawals ? 'not-printed' : isSame ? 'match' : 'mismatch';
+  const hasTotals = deposits && withdrawals;
+  // Without printed totals, the running balance is the check.
+  const links = drafts.filter((d) => d.balance !== null).length - 1;
+  const isChecked = hasTotals ? isSame : links >= 2 && fits === links;
+  const isWrong = hasTotals ? !isSame : links >= 2 && fits < links / 2;
+  const totals = isChecked ? 'match' : isWrong ? 'mismatch' : 'not-printed';
   return {
     bank,
     account,
@@ -269,51 +472,85 @@ function buildStatement(
     transactions,
     skippedRows: rows.length - transactions.length,
     totals,
+    fits,
   };
 }
 
-function bankName(account: string, header: string): string {
-  // IBAN digits 3–5 are the bank code: 056 is Saman, and Blu accounts live in Saman's 0611828 range.
-  if (/^\d\d0560611828/.test(account) || /سپرده بلو|بلو بانک/.test(header)) return 'بلو';
-  return /^\d\d056/.test(account) ? 'سامان' : '';
+/** A row that was read, in the units of the statement. */
+interface Draft extends Pick<Transaction, 'date' | 'time' | 'text' | 'documentNo'> {
+  amount: number;
+  /** False when the statement does not say whether money came in or went out. */
+  isSignKnown: boolean;
+  balance: number | null;
 }
 
-function toTransaction(cells: Cells, rialPerUnit: number, bank: string): Transaction | null {
-  const when = normalize(`${cells.date ?? ''} ${cells.time ?? ''}`);
-  const date = when.match(JALALI_DATE);
+function toDraft(cells: Cells): Draft | null {
+  // A narrow column breaks a date after its separator.
+  const when = normalize(cells.date ?? cells.gregorian).replace(/(?<=\d[/-]) (?=\d)/g, '');
+  const date = readDate(when);
   if (!date) return null;
-  const time = when.replace(date[0], ' ').match(/(\d{1,2}):(\d\d)/);
-  const text = normalize([cells.description || cells.type, cells.note].filter(Boolean).join(' '));
-  const amount = signedAmount(cells, text);
+  const words = [cells.description || cells.type, cells.note].filter(Boolean).join(' ');
+  const party = normalize(cells.party);
+  const text = normalize(
+    party && !normalize(words).includes(party) ? `${words} بنام: ${party}` : words,
+  );
+  const { amount, isSignKnown } = signedAmount(cells, text);
   if (!amount) return null;
-
-  const pad = (n: string) => n.padStart(2, '0');
-  const balance = parseNumber(cells.balance);
-  const transaction = {
-    date: `${date[1]}/${pad(date[2])}/${pad(date[3])}`,
-    time: time ? `${pad(time[1])}:${time[2]}` : '',
-    amount: Math.round(amount * rialPerUnit),
+  return {
+    date,
+    time: readTime(normalize(cells.time)) || readTime(when),
     text,
     documentNo: normalize(cells.document),
-    balance: balance === null ? null : Math.round(balance * rialPerUnit),
-    bank,
+    amount,
+    isSignKnown,
+    balance: parseNumber(cells.balance),
   };
-  const id = [
-    transaction.date,
-    transaction.time,
-    transaction.amount,
-    transaction.balance ?? transaction.documentNo,
-  ].join('|');
-  return { id, ...transaction };
 }
 
-function signedAmount(cells: Cells, text: string): number {
-  if (cells.deposit !== undefined || cells.withdrawal !== undefined)
-    return Math.abs(parseNumber(cells.deposit) ?? 0) - Math.abs(parseNumber(cells.withdrawal) ?? 0);
+function toTransaction(draft: Draft, rialPerUnit: number, bank: string): Transaction {
+  const { date, time, text, documentNo } = draft;
+  const amount = Math.round(draft.amount * rialPerUnit);
+  const balance = draft.balance === null ? null : Math.round(draft.balance * rialPerUnit);
+  const id = [date, time, amount, balance ?? documentNo].join('|');
+  return { id, date, time, amount, text, documentNo, balance, bank };
+}
+
+function signedAmount(cells: Cells, text: string): Pick<Draft, 'amount' | 'isSignKnown'> {
+  if (cells.deposit !== undefined || cells.withdrawal !== undefined) {
+    const size = (cell?: string) => Math.abs(parseNumber(cell) ?? 0);
+    return { amount: size(cells.deposit) - size(cells.withdrawal), isSignKnown: true };
+  }
   const amount = parseNumber(cells.amount) ?? 0;
+  const type = normalize(cells.type);
+  if (/برداشت|بدهکار|^بد$|debit/i.test(type))
+    return { amount: -Math.abs(amount), isSignKnown: true };
+  if (/واریز|بستانکار|^بس$|credit/i.test(type))
+    return { amount: Math.abs(amount), isSignKnown: true };
+  if (amount < 0 || normalize(cells.amount).startsWith('+')) return { amount, isSignKnown: true };
   const looksLikeSpending = /برداشت|خرید|انتقال به|کارمزد|قبض|شارژ/.test(text);
-  const isMarkedPositive = normalize(cells.amount).startsWith('+');
-  return amount > 0 && looksLikeSpending && !isMarkedPositive ? -amount : amount;
+  return { amount: looksLikeSpending ? -amount : amount, isSignKnown: false };
+}
+
+/**
+ * The balance after each row tells how much moved and which way, in either order of dates. Fills in
+ * unknown signs and returns how many rows agree with their neighbour.
+ */
+function checkBalances(drafts: Draft[]): number {
+  const change = (i: number, before: number) => {
+    const [now, then] = [drafts[i].balance, drafts[before]?.balance ?? null];
+    if (now === null || then === null) return 0;
+    const moved = now - then;
+    const isSameSize = Math.abs(Math.abs(moved) - Math.abs(drafts[i].amount)) < 0.01;
+    const isSameWay = !drafts[i].isSignKnown || moved > 0 === drafts[i].amount > 0;
+    return isSameSize && isSameWay ? moved : 0;
+  };
+  const fits = (step: 1 | -1) => drafts.filter((_, i) => change(i, i + step)).length;
+  const step = fits(1) > fits(-1) ? 1 : -1;
+  const count = fits(step);
+  drafts.forEach((draft, i) => {
+    if (!draft.isSignKnown) draft.amount = change(i, i + step) || draft.amount;
+  });
+  return count;
 }
 
 /**

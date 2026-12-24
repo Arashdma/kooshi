@@ -191,7 +191,7 @@ export function Onboarding({
               <>
                 {error && <p className="text-center font-medium">{error}</p>}
                 <AnswerButton primary disabled={isReading} onClick={onPickFile}>
-                  PDF سامان یا بلو
+                  PDF یا اکسل بانک
                 </AnswerButton>
                 {!hasStatements && (
                   <QuietButton disabled={isReading} onClick={onDemo}>

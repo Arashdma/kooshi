@@ -150,7 +150,7 @@ export function App() {
       <input
         ref={fileInput}
         type="file"
-        accept=".pdf,.csv,.tsv,.txt,.kooshi,.json"
+        accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,.html,.xml,.kooshi,.json"
         multiple
         hidden
         onChange={(event) => {

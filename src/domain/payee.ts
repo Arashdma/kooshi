@@ -11,7 +11,10 @@ const tag = (key: string, kind: string, category: Label['category'], name: strin
   label: { category, name },
 });
 
-export function recognise({ text, amount }: Transaction): Recognised {
+/** Banks whose wording is known in full, so nothing needs to be guessed from bare numbers. */
+const KNOWN_WORDING: ReadonlySet<string> = new Set(['سامان', 'بلو']);
+
+export function recognise({ text, amount, bank }: Transaction): Recognised {
   const isDeposit = amount > 0;
   if (/اصلاح (سند|کارمزد)/.test(text))
     return tag('reversal', 'برگشت پول', 'transfer', 'برگشت تراکنش ناموفق');
@@ -43,6 +46,18 @@ export function recognise({ text, amount }: Transaction): Recognised {
     return isDeposit
       ? payee('fromiban', 'واریز از حساب', account)
       : payee('iban', 'انتقال به حساب', account);
+  if (!KNOWN_WORDING.has(bank)) {
+    const shop = /خرید/.test(text) && find(/(?:پایانه|ترمینال|پذیرنده)\D{0,12}(\d{6,15})(?!\d)/);
+    if (shop) return payee('pos', 'کارت‌خوان', shop);
+    // Only a card that is named as the other side; the user's own card is printed too.
+    const other = isDeposit
+      ? find(/(?:از کارت|کارت مبدا)\D{0,12}(\d{16})(?!\d)/)
+      : find(/(?:به کارت|کارت مقصد)\D{0,12}(\d{16})(?!\d)/);
+    if (other)
+      return isDeposit
+        ? payee('from', 'واریز کارت‌به‌کارت', other)
+        : payee('card', 'کارت‌به‌کارت', other);
+  }
   return { payee: { key: '', kind: isDeposit ? 'واریز' : 'برداشت', person } };
 }
 
@@ -50,7 +65,8 @@ function personName(text: string): string | undefined {
   const match =
     text.match(/بنام:? (?!از درگاه)(.+?)(?= - | ?از درگاه| ?بانک |$)/) ??
     text.match(/\d{24} ?(?:به|از) (.+?) ش\.پ/) ??
-    text.match(/\d{10,} - ([^\d-]{4,40})$/);
+    text.match(/\d{10,} - ([^\d-]{4,40})$/) ??
+    text.match(/نام کامل طرف مقابل ?: ?([^،,:]{3,40})/);
   return match?.[1].trim();
 }
 

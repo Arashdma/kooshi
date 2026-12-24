@@ -46,14 +46,14 @@ open build/Kooshi.app
 
 ```mermaid
 flowchart LR
-  A[PDF or CSV] --> B[statement.ts<br>rows and totals]
+  A[PDF, Excel or CSV] --> B[statement.ts<br>rows and totals]
   B --> C[payee.ts<br>who was it with]
   C --> D[identify.ts<br>what was it for]
   D --> E[report.ts<br>the month]
   F[(state.json)] <--> D
 ```
 
-1. **Reading.** PDF.js gives text with positions. `statement.ts` finds the table by its Persian headings, assigns each piece of text to the nearest column, and compares the sums with the totals the bank printed.
+1. **Reading.** PDF.js gives text with positions, and `spreadsheet.ts` gives the cells of `.xlsx`, `.xls` and the web pages that banks name `.xls`. Iranian banks share no statement standard, so `statement.ts` finds the table by its Persian headings. It tries several readings of a PDF and keeps the one that agrees with the printed totals or the running balance.
 2. **Merging.** Overlapping statements are safe: a transaction already known by bank, date, time, amount and document number is skipped, while real repeats within one statement are kept.
 3. **Recognising.** `payee.ts` turns the bank's description into a stable key, such as a card terminal, payment gateway, card or account number.
 4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again.
@@ -84,7 +84,7 @@ A WebKit rule list blocks every network request, the page's Content Security Pol
 
 ## Adding a bank
 
-Columns are found by their headings, so many statements already work. If yours does not:
+Columns are found by their headings, so many statements already work. Saman and Blu PDFs are tested with real files; Melli, Mellat, Day and Saderat layouts only with invented ones. If yours does not work:
 
 1. Add its headings to `HEADERS` in `src/domain/statement.ts`.
 2. Add its descriptions to `src/domain/payee.ts`.

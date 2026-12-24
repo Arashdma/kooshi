@@ -1,0 +1,40 @@
+/** Names of the banks, by the three digits that follow the check digits of an IBAN. */
+const BANKS: Record<string, string> = {
+  '011': 'صنعت و معدن',
+  '012': 'ملت',
+  '013': 'رفاه',
+  '014': 'مسکن',
+  '015': 'سپه',
+  '016': 'کشاورزی',
+  '017': 'ملی',
+  '018': 'تجارت',
+  '019': 'صادرات',
+  '020': 'توسعه صادرات',
+  '021': 'پست بانک',
+  '022': 'توسعه تعاون',
+  '053': 'کارآفرین',
+  '054': 'پارسیان',
+  '055': 'اقتصاد نوین',
+  '056': 'سامان',
+  '057': 'پاسارگاد',
+  '058': 'سرمایه',
+  '059': 'سینا',
+  '060': 'مهر ایران',
+  '061': 'شهر',
+  '062': 'آینده',
+  '064': 'گردشگری',
+  '066': 'دی',
+  '069': 'ایران زمین',
+  '070': 'رسالت',
+  '078': 'خاورمیانه',
+};
+const NAMES = Object.values(BANKS).sort((a, b) => b.length - a.length);
+
+/** Uses the account number when there is one, then the name above the table. Empty when unknown. */
+export function bankName(account: string, top: string, preface: string): string {
+  // Blu accounts live in Saman's 0611828 range.
+  if (/^\d\d0560611828/.test(account) || /سپرده بلو|بلو بانک/.test(top)) return 'بلو';
+  if (account) return BANKS[account.slice(2, 5)] ?? '';
+  const named = preface.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
+  return named?.[1] ?? '';
+}
