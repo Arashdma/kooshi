@@ -431,6 +431,22 @@ p {
 .pic .kooshi svg {
   stroke: none;
 }
+/* The code is for people at a computer. On a phone the link itself is enough. */
+.qr {
+  border-radius: 16px;
+}
+.qr + svg {
+  display: none;
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .qr,
+  .scan {
+    display: none;
+  }
+  .qr + svg {
+    display: block;
+  }
+}
 .apps {
   display: grid;
   grid-template-columns: 54px 54px;
