@@ -855,8 +855,16 @@ footer a {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Three names always fit, also on a narrow phone and before the font arrives. */
+  .systems:not([hidden]) {
+    display: flex;
+  }
   .systems button {
-    padding: 0 16px;
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: min(16px, 4.2vw);
   }
   .banks ul {
     gap: 10px;
@@ -908,5 +916,10 @@ footer a {
   ::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+@media (max-width: 345px) {
+  .bar nav a:nth-child(2) {
+    display: none;
   }
 }
