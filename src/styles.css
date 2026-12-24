@@ -13,7 +13,9 @@
   --line-strong: #ffffff33;
   /* For the one thing to look at. Other colours only tell categories apart. */
   --amber: #ffb92e;
+  /* Money in and money out. Always with a sign or an arrow, never colour alone. */
   --positive: #8fd6b4;
+  --negative: #f47c72;
   --attention: #ffb92e;
   --danger: #ff8d85;
   --shadow-overlay: 0 24px 60px -16px #000c;
@@ -30,6 +32,7 @@
   --color-line-strong: var(--line-strong);
   --color-amber: var(--amber);
   --color-positive: var(--positive);
+  --color-negative: var(--negative);
   --color-attention: var(--attention);
   --color-danger: var(--danger);
   --shadow-overlay: var(--shadow-overlay);

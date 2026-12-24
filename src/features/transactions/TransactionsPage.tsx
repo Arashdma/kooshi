@@ -101,6 +101,9 @@ function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: 
       ? ''
       : category
     : [payee.kind, payee.person].filter(Boolean).join('، ');
+  // Moving money between accounts or into savings is neither earned nor spent.
+  const isMoved = entry.known && (entry.category === 'transfer' || entry.category === 'savings');
+  const tone = isMoved ? 'text-muted' : amount > 0 ? 'text-positive' : 'text-negative';
   return (
     <button
       type="button"
@@ -116,8 +119,8 @@ function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: 
           {[about, entry.bank, toPersianDigits(entry.time)].filter(Boolean).join('، ')}
         </span>
       </span>
-      <span className={`shrink-0 font-medium ${amount > 0 ? 'text-positive' : ''}`}>
-        {amount > 0 && '+ '}
+      <span className={`shrink-0 font-medium ${tone}`}>
+        {amount > 0 ? '+ ' : '− '}
         {formatMoney(amount)}
       </span>
     </button>

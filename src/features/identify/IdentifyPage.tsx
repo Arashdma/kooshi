@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import {
   ArrowDownLeft,
+  ArrowUpRight,
   Banknote,
   Gift,
   HandCoins,
@@ -265,8 +266,14 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         {formatDay(entry.date)}
         {entry.time && `، ساعت ${toPersianDigits(entry.time)}`}
       </p>
-      <p className={`text-4xl leading-normal font-extrabold ${amount > 0 ? 'text-positive' : ''}`}>
-        {isDeposit && <ArrowDownLeft className="me-2 inline size-8" aria-label="واریز" />}
+      <p
+        className={`text-4xl leading-normal font-extrabold ${isDeposit ? 'text-positive' : 'text-negative'}`}
+      >
+        {isDeposit ? (
+          <ArrowDownLeft className="me-2 inline size-8" aria-label="واریز" />
+        ) : (
+          <ArrowUpRight className="me-2 inline size-8" aria-label="پرداخت" />
+        )}
         {formatMoney(amount)}
       </p>
       <p className="text-sm text-muted">
