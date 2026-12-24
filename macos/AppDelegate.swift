@@ -154,7 +154,7 @@ extension AppDelegate: WKScriptMessageHandler {
         case "save":
             do { try store.save(data) } catch { showAlert("داده ذخیره نشد", error.localizedDescription) }
         case "export":
-            export(data, name: body["name"] as? String ?? "koosh-backup.json")
+            export(data, name: body["name"] as? String ?? "kooshi-backup.json")
         default: break
         }
     }
@@ -166,7 +166,9 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
     func webView(
         _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
-        OfflineWebView.isLocal(action.request.url) ? .allow : .cancel
+        if OfflineWebView.isLocal(action.request.url) { return .allow }
+        if action.navigationType == .linkActivated { ExternalLink.open(action.request.url) }
+        return .cancel
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { loadPage() }

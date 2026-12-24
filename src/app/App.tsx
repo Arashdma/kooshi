@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
 import { demoState } from '../domain/demo';
 import { identify, rememberAnswers } from '../domain/identify';
 import { emptyState } from '../domain/state';
+import { formatNumber } from '../domain/text';
 import type { AppState, Entry, Month } from '../domain/types';
 import { IncomePage } from '../features/income/IncomePage';
 import { IdentifyPage } from '../features/identify/IdentifyPage';
@@ -43,6 +45,8 @@ export function App() {
   const [isReading, setIsReading] = useState(false);
   const [isAskingAgain, setIsAskingAgain] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [alsoForget, setAlsoForget] = useState(false);
+  const [restoring, setRestoring] = useState<File[] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const entries = useMemo(() => identify(state), [state]);
@@ -56,7 +60,13 @@ export function App() {
     setDepositsFirst(false);
     scrollTo(0, 0);
   };
-  const addFiles = async (files: File[]) => {
+  /** A backup replaces everything, so ask first when there is something to lose. */
+  const addFiles = (files: File[]) => {
+    const hasBackup = files.some((f) => /\.json$/i.test(f.name));
+    if (hasBackup && state.transactions.length && !state.demo) setRestoring(files);
+    else void readFiles(files);
+  };
+  const readFiles = async (files: File[]) => {
     if (!files.length || isReading) return;
     setIsReading(true);
     setNotices([]);
@@ -75,7 +85,7 @@ export function App() {
         multiple
         hidden
         onChange={(event) => {
-          void addFiles([...(event.target.files ?? [])]);
+          addFiles([...(event.target.files ?? [])]);
           event.target.value = '';
         }}
       />
@@ -182,7 +192,10 @@ export function App() {
                 setNotices([]);
                 setIsAskingAgain(true);
               }}
-              onClear={() => setIsClearing(true)}
+              onClear={() => {
+                setAlsoForget(false);
+                setIsClearing(true);
+              }}
             />
           )}
           {view === 'transactions' && (
@@ -190,10 +203,31 @@ export function App() {
           )}
         </div>
       </main>
+      {restoring && (
+        <Dialog
+          title="این نسخه جای داده‌ی الانت بیاد؟"
+          description={`${formatNumber(state.transactions.length)} تراکنش الانت عوض می‌شه.`}
+          onClose={() => setRestoring(null)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setRestoring(null);
+                  void readFiles(restoring);
+                }}
+              >
+                برگردون
+              </Button>
+              <Button variant="outline" onClick={() => setRestoring(null)}>
+                نه
+              </Button>
+            </>
+          }
+        />
+      )}
       {isClearing && (
         <Dialog
           title="تراکنش‌ها پاک بشن؟"
-          description="اسم‌هایی که یادم دادی می‌مونن."
           onClose={() => setIsClearing(false)}
           footer={
             <>
@@ -203,13 +237,16 @@ export function App() {
                   setIsClearing(false);
                   setNotices([]);
                   update(
-                    (s) => ({
-                      ...s,
-                      transactions: [],
-                      manual: [],
-                      overrides: {},
-                      rules: rememberAnswers(s),
-                    }),
+                    (s) =>
+                      alsoForget
+                        ? emptyState()
+                        : {
+                            ...s,
+                            transactions: [],
+                            manual: [],
+                            overrides: {},
+                            rules: rememberAnswers(s),
+                          },
                     'پاک شد',
                   );
                 }}
@@ -221,7 +258,13 @@ export function App() {
               </Button>
             </>
           }
-        />
+        >
+          <Checkbox
+            label="اسم‌هایی که یادم دادی و جواب‌هات هم پاک بشن"
+            checked={alsoForget}
+            onChange={setAlsoForget}
+          />
+        </Dialog>
       )}
     </div>
   );

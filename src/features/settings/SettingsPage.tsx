@@ -1,4 +1,5 @@
-import { Download, MessageCircleQuestionMark, Trash2, Upload, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { DatabaseBackup, MessageCircleQuestionMark, Trash2, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { Credits } from './Credits';
 
@@ -15,33 +16,30 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
       <ul className="panel divide-y divide-line px-6">
         <Setting
           icon={MessageCircleQuestionMark}
-          title="سؤال‌های اول"
-          detail="کوشی دوباره ازت می‌پرسه."
-          action="بپرس"
-          onRun={onAskAgain}
-        />
+          title="سؤال‌های کوشی"
+          detail="چیزی عوض شده؟ دوباره جواب بده تا بهتر حدس بزنم."
+        >
+          <Button variant="outline" onClick={onAskAgain}>
+            دوباره بپرس
+          </Button>
+        </Setting>
         <Setting
-          icon={Download}
-          title="پشتیبان"
-          detail="یه نسخه از همه‌چی، هر جا که بخوای."
-          action="ذخیره کن"
-          onRun={onBackup}
-        />
-        <Setting
-          icon={Upload}
-          title="بازیابی"
-          detail="از روی نسخه‌ی پشتیبان."
-          action="انتخاب فایل"
-          onRun={onRestore}
-        />
-        <Setting
-          icon={Trash2}
-          title="پاک کردن تراکنش‌ها"
-          detail="اسم‌هایی که یادم دادی می‌مونن."
-          action="پاک کن"
-          onRun={onClear}
-          isDangerous
-        />
+          icon={DatabaseBackup}
+          title="نسخه‌ی پشتیبان"
+          detail="همه‌چی توی یه فایل، برای روز مبادا یا مک جدید."
+        >
+          <Button variant="outline" onClick={onRestore}>
+            برگردون
+          </Button>
+          <Button variant="outline" onClick={onBackup}>
+            ذخیره کن
+          </Button>
+        </Setting>
+        <Setting icon={Trash2} title="از اول" detail="تراکنش‌ها رو پاک کن، یا کلاً همه‌چی رو.">
+          <Button variant="outline" className="text-danger" onClick={onClear}>
+            پاک کن…
+          </Button>
+        </Setting>
       </ul>
       <Credits />
     </div>
@@ -52,30 +50,19 @@ interface SettingProps {
   icon: LucideIcon;
   title: string;
   detail: string;
-  action: string;
-  onRun: () => void;
-  isDangerous?: boolean;
+  children: ReactNode;
 }
-function Setting({ icon: Icon, title, detail, action, onRun, isDangerous }: SettingProps) {
+function Setting({ icon: Icon, title, detail, children }: SettingProps) {
   return (
-    <li className="flex items-center gap-4 py-5">
-      <span
-        className={`grid size-11 shrink-0 place-items-center rounded-xl ${isDangerous ? 'bg-danger/10 text-danger' : 'bg-hover'}`}
-      >
+    <li className="flex flex-wrap items-center gap-4 py-5">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-hover">
         <Icon className="size-[21px]" />
       </span>
       <div className="min-w-0 flex-1">
         <h2 className="font-semibold">{title}</h2>
         <p className="text-sm text-muted">{detail}</p>
       </div>
-      <Button
-        variant="outline"
-        aria-label={`${title}: ${action}`}
-        className={`min-w-32 ${isDangerous ? 'text-danger' : ''}`}
-        onClick={onRun}
-      >
-        {action}
-      </Button>
+      <div className="flex gap-2">{children}</div>
     </li>
   );
 }

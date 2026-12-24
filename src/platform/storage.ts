@@ -35,7 +35,7 @@ export function saveState(state: AppState): void {
 }
 
 export function exportBackup(state: AppState): void {
-  const name = `koosh-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `kooshi-backup-${new Date().toISOString().slice(0, 10)}.json`;
   const data = JSON.stringify(state, null, 1);
   if (bridge) return bridge.postMessage({ type: 'export', name, data });
   const link = document.createElement('a');

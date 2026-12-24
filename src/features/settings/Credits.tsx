@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Kooshi } from '../../components/Kooshi';
+import { LINKS } from './links';
 
 const THANKS = [
-  { what: 'با الهام از', names: ['وایب‌فارسی', 'فارسیفای'] },
-  { what: 'با فونت', names: ['استعداد'] },
-  { what: 'با کمک', names: ['React', 'Motion', 'Lucide', 'PDF.js'] },
+  {
+    what: 'با الهام از',
+    links: [
+      { name: 'وایب‌فارسی', url: LINKS.vibefarsi },
+      { name: 'فارسیفای', url: LINKS.farsify },
+    ],
+  },
+  { what: 'با فونت', links: [{ name: 'استعداد', url: LINKS.estedad }] },
 ];
 const LOVE = 'var(--amber)';
 const HEARTS = [-64, -34, 0, 34, 64];
@@ -25,13 +31,13 @@ export function Credits() {
   return (
     <section className="mt-auto flex flex-col items-center pt-12 text-center">
       <Kooshi mood={isLoved ? 'happy' : 'idle'} height={96} />
-      <h2 className="mt-3 flex items-center gap-1 text-xl font-bold">
+      <h2 className="-mt-2 flex items-center text-xl font-bold">
         ساخته‌شده با
         <button
           type="button"
           aria-label="دوستش دارم"
           onClick={() => setLikes(likes + 1)}
-          className="relative grid size-11 place-items-center rounded-full transition-transform hover:scale-110 active:scale-90"
+          className="relative -ms-1 grid size-11 place-items-center rounded-full transition-transform hover:scale-110 active:scale-90"
         >
           <Heart className="size-7" fill={LOVE} color={LOVE} />
           {likes > 0 &&
@@ -50,20 +56,35 @@ export function Credits() {
         </button>
       </h2>
       <dl className="mt-2 flex flex-wrap justify-center gap-x-8 gap-y-3">
-        {THANKS.map(({ what, names }) => (
+        {THANKS.map(({ what, links }) => (
           <div key={what} className="flex items-center gap-2">
             <dt className="text-sm text-muted">{what}</dt>
-            {names.map((name) => (
-              <dd
-                key={name}
-                className="rounded-full border border-line bg-surface px-3 py-0.5 text-sm font-medium"
-              >
-                {name}
+            {links.map(({ name, url }) => (
+              <dd key={name}>
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-full border border-line px-3 py-0.5 text-sm font-medium transition-colors hover:border-ink"
+                >
+                  {name}
+                </a>
               </dd>
             ))}
           </div>
         ))}
       </dl>
+      <p className="mt-5 text-sm text-muted">
+        ساخته‌شده توسط{' '}
+        <a
+          href={LINKS.author}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+        >
+          آرش دامن‌افشان
+        </a>
+      </p>
     </section>
   );
 }

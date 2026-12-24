@@ -8,6 +8,8 @@ Kooshi reads bank statements, so it is built to be unable to share them.
 2. **The page forbids it too.** The built page has a Content Security Policy with `default-src 'none'` and `connect-src 'none'`, and runs only its own script, pinned by hash (`vite.config.ts`).
 3. **The Swift code has no networking.** It opens a window, reads and writes one file, and shows the open and save panels.
 
+The credits in Settings link to four fixed pages (`macos/ExternalLink.swift`). Clicking one hands that exact address to your browser; the app does not load it and adds nothing to it.
+
 `npm run test:offline` checks the first point: it tries a fetch, an image, a script and a WebSocket from an ordinary web view and from the app's. The first gets through, the second must not.
 
 The app is not in the macOS App Sandbox: WebKit does not run in a sandbox that has no network permission. The rules above are therefore enforced by the app and WebKit, not by the operating system.
