@@ -1,4 +1,14 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import {
+  ArrowDownLeft,
+  Banknote,
+  Gift,
+  HandCoins,
+  Undo2,
+  UsersRound,
+  WalletCards,
+  type LucideIcon,
+} from 'lucide-react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
 import { CATEGORY_STYLE } from '../../components/category-style';
@@ -18,6 +28,17 @@ import type {
   Override,
   UnknownEntry,
 } from '../../domain/types';
+import { CategorySelect } from '../transactions/CategorySelect';
+import { SOURCE_IDS, sourceOf, SOURCES, type Source } from './deposit';
+
+const SOURCE_ICONS: Record<Source, LucideIcon> = {
+  income: Banknote,
+  share: UsersRound,
+  refund: Undo2,
+  own: WalletCards,
+  loan: HandCoins,
+  gift: Gift,
+};
 
 /** Half a million toman, in rial. */
 const SMALL_PURCHASE = 5e6;
@@ -39,7 +60,12 @@ export function IdentifyPage({ state, entries, month, update, picker, onMonth, o
   const unknown = entries.filter((e): e is UnknownEntry => !e.known);
   const queue = unknown
     .filter((e) => e.month === month)
-    .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+    // Payments first, then deposits, so the kind of question does not keep changing.
+    .sort(
+      (a, b) =>
+        Number(a.amount > 0) - Number(b.amount > 0) || Math.abs(b.amount) - Math.abs(a.amount),
+    );
+  const deposits = queue.filter((e) => e.amount > 0).length;
   const current = queue.find((e) => !postponed.includes(e.id)) ?? queue[0];
 
   const save = (change: (s: AppState) => AppState) => {
@@ -58,8 +84,20 @@ export function IdentifyPage({ state, entries, month, update, picker, onMonth, o
   const header = (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-extrabold">این چی بود؟</h1>
-        {queue.length > 0 && <p className="text-muted">{formatNumber(queue.length)} تا مونده</p>}
+        <h1 className="text-2xl font-extrabold">
+          {current && current.amount > 0 ? 'این از کجا اومد؟' : 'این چی بود؟'}
+        </h1>
+        {queue.length > 0 && (
+          <p className="text-muted">
+            {[
+              queue.length > deposits && `${formatNumber(queue.length - deposits)} پرداخت`,
+              deposits > 0 && `${formatNumber(deposits)} واریز`,
+            ]
+              .filter(Boolean)
+              .join(' و ')}{' '}
+            مونده
+          </p>
+        )}
       </div>
       {picker}
     </header>
@@ -153,9 +191,25 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
   const { payee, suggestion, amount, unusual } = entry;
   const [category, setCategory] = useState<CategoryId | undefined>(suggestion?.category);
   const [name, setName] = useState(suggestion?.name ?? payee.person ?? '');
+  const isDeposit = amount > 0;
+  const [source, setSource] = useState<Source | undefined>(sourceOf(suggestion));
   const [remember, setRemember] = useState(isLearnable(payee) && !unusual);
 
-  const submit = () => category && onAnswer({ category, name: name.trim() }, remember);
+  const submit = () => {
+    const fallback = isDeposit && source ? SOURCES[source].name : '';
+    if (category) onAnswer({ category, name: name.trim() || fallback }, remember);
+  };
+  const choose = (id: CategoryId) => {
+    setCategory(id);
+    // A suggested name only fits the suggested category.
+    if (!isDeposit && suggestion?.name && name === suggestion.name && id !== suggestion.category)
+      setName('');
+  };
+  const chooseSource = (id: Source) => {
+    setSource(id);
+    setCategory(SOURCES[id].category ?? (id === 'share' ? 'eatingOut' : undefined));
+    if (name === suggestion?.name) setName('');
+  };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector('dialog[open]'))
@@ -165,7 +219,9 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
       submit();
     } else if (!target.closest('input')) {
       const digit = '1234567890'.indexOf(normalize(event.key));
-      if (event.key.length === 1 && digit >= 0) setCategory(SPENDING[digit]);
+      if (event.key.length !== 1 || digit < 0) return;
+      if (!isDeposit) choose(SPENDING[digit]);
+      else if (SOURCE_IDS[digit]) chooseSource(SOURCE_IDS[digit]);
     }
   });
   useEffect(() => {
@@ -182,12 +238,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         key={id}
         type="button"
         aria-pressed={isChosen}
-        onClick={() => {
-          setCategory(id);
-          // A suggested name only fits the suggested category.
-          if (suggestion?.name && name === suggestion.name && id !== suggestion.category)
-            setName('');
-        }}
+        onClick={() => choose(id)}
         className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 text-start transition-colors ${isChosen ? 'border-ink bg-ink font-bold text-canvas' : 'border-line hover:bg-hover'}`}
       >
         <Icon className="size-[19px] shrink-0" style={{ color }} />
@@ -203,7 +254,7 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
         {entry.time && `، ساعت ${toPersianDigits(entry.time)}`}
       </p>
       <p className={`text-4xl leading-normal font-extrabold ${amount > 0 ? 'text-positive' : ''}`}>
-        {amount > 0 && 'واریز '}
+        {isDeposit && <ArrowDownLeft className="me-2 inline size-8" aria-label="واریز" />}
         {formatMoney(amount)}
       </p>
       <p className="text-sm text-muted">
@@ -225,17 +276,56 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
           <span className={unusual ? '' : 'text-muted'}>{suggestion.reason}</span>
         </p>
       )}
-      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">{SPENDING.map(chip)}</div>
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:grid-cols-3">
-        {MOVEMENTS.map(chip)}
-      </div>
+      {isDeposit ? (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {SOURCE_IDS.map((id) => {
+              const Icon = SOURCE_ICONS[id];
+              const isChosen = source === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={isChosen}
+                  onClick={() => chooseSource(id)}
+                  className={`flex min-h-16 items-center gap-3.5 rounded-xl border px-4 text-start transition-colors ${isChosen ? 'border-ink bg-ink text-canvas' : 'border-line hover:bg-hover'}`}
+                >
+                  <Icon className="size-[22px] shrink-0" />
+                  <span className="leading-snug">
+                    <span className="block font-semibold">{SOURCES[id].label}</span>
+                    <span className="block text-sm opacity-60">{SOURCES[id].effect}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {(source === 'share' || source === 'refund') && (
+            <div className="mt-5 animate-rise">
+              <CategorySelect
+                label="از کدوم خرج کم بشه؟"
+                state={state}
+                value={category}
+                spendingOnly
+                onChange={choose}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">{SPENDING.map(chip)}</div>
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+            {MOVEMENTS.filter((id) => id !== 'income').map(chip)}
+          </div>
+        </>
+      )}
       <div className="mt-5">
         <Field label="اسمش">
           <input
             className="field"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="نونوایی، کافه، …"
+            placeholder={isDeposit ? 'اسم طرف، شرکت، …' : 'نونوایی، کافه، …'}
           />
         </Field>
       </div>
@@ -269,7 +359,7 @@ function SamePlace({ entries, current }: { entries: Entry[]; current: UnknownEnt
   if (!same.length) return null;
   return (
     <section>
-      <h2 className="mb-1 font-bold">قبلاً همین‌جا</h2>
+      <h2 className="mb-1 font-bold">{current.amount > 0 ? 'قبلاً از همین‌جا' : 'قبلاً همین‌جا'}</h2>
       <ul className="divide-y divide-line">
         {same.slice(0, 5).map((e) => (
           <li key={e.id} className="flex justify-between gap-3 py-1.5 text-sm">

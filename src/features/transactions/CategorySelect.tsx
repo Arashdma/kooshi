@@ -1,16 +1,18 @@
 import { CATEGORY_STYLE } from '../../components/category-style';
 import { Select } from '../../components/Select';
-import { ALL_CATEGORIES, categoryName } from '../../domain/categories';
+import { ALL_CATEGORIES, categoryName, SPENDING } from '../../domain/categories';
 import { isSpending } from '../../domain/report';
 import type { AppState, CategoryId } from '../../domain/types';
 
 interface Props {
   state: AppState;
-  value: CategoryId;
+  value: CategoryId | undefined;
+  label?: string;
+  spendingOnly?: boolean;
   onChange: (id: CategoryId) => void;
 }
-export function CategorySelect({ state, value, onChange }: Props) {
-  const options = ALL_CATEGORIES.map((id) => ({
+export function CategorySelect({ state, value, label = 'دسته', spendingOnly, onChange }: Props) {
+  const options = (spendingOnly ? SPENDING : ALL_CATEGORIES).map((id) => ({
     value: id,
     label: categoryName(id, state),
     group: isSpending(id) ? 'spending' : 'movement',
@@ -18,8 +20,8 @@ export function CategorySelect({ state, value, onChange }: Props) {
   }));
   return (
     <div>
-      <p className="mb-1 text-sm text-muted">دسته</p>
-      <Select label="دسته" columns={2} value={value} options={options} onChange={onChange} />
+      <p className="mb-1 text-sm text-muted">{label}</p>
+      <Select label={label} columns={2} value={value} options={options} onChange={onChange} />
     </div>
   );
 }

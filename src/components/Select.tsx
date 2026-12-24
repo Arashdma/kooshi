@@ -11,7 +11,8 @@ interface Option<T extends string> {
 }
 interface Props<T extends string> {
   label: string;
-  value: T;
+  /** Undefined until something is chosen. */
+  value: T | undefined;
   options: Option<T>[];
   columns?: 1 | 2;
   onChange: (value: T) => void;
@@ -126,7 +127,9 @@ export function Select<T extends string>({
         {SelectedIcon && (
           <SelectedIcon className="size-[18px] shrink-0" style={{ color: selected.color }} />
         )}
-        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {selected?.label ?? <span className="text-muted">انتخاب کن</span>}
+        </span>
         <ChevronDown
           className={`size-4 shrink-0 text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
         />
