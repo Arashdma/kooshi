@@ -1,7 +1,88 @@
-// The page works without this file. It adds Kooshi, the scrolling tours and one small game.
+// The page works without this file. It adds Kooshi, the sounds and one small game.
 document.documentElement.classList.add('js');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, calm ? ms / 2 : ms));
+
+/* Sounds are made here, not loaded, and only ever answer a click. */
+
+let audio;
+let soundOn = true;
+try {
+  soundOn = localStorage.getItem('sound') !== 'off';
+} catch {
+  // Storage is blocked: the choice lasts until the page closes.
+}
+function tone(from, to, start, length, volume, type = 'sine') {
+  const at = audio.currentTime + start;
+  const source = audio.createOscillator();
+  const gain = audio.createGain();
+  source.type = type;
+  source.frequency.setValueAtTime(from, at);
+  source.frequency.exponentialRampToValueAtTime(to, at + length);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  source.connect(gain).connect(audio.destination);
+  source.start(at);
+  source.stop(at + length);
+}
+function crunch(start) {
+  const length = 0.07;
+  const buffer = audio.createBuffer(1, audio.sampleRate * length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++)
+    data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+  const source = new AudioBufferSourceNode(audio, { buffer });
+  const filter = new BiquadFilterNode(audio, { type: 'bandpass', frequency: 1300, Q: 0.8 });
+  const gain = new GainNode(audio, { gain: 0.3 });
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start(audio.currentTime + start);
+}
+const SOUNDS = {
+  tap: () => tone(520, 340, 0, 0.07, 0.12),
+  open: () => tone(190, 520, 0, 0.17, 0.16),
+  chew: () => [0, 0.15, 0.3, 0.45].forEach(crunch),
+  happy: () => {
+    tone(660, 660, 0, 0.14, 0.1, 'triangle');
+    tone(990, 990, 0.1, 0.24, 0.1, 'triangle');
+  },
+  boing: () => {
+    tone(230, 560, 0, 0.1, 0.16);
+    tone(560, 260, 0.09, 0.2, 0.13);
+  },
+};
+function play(name) {
+  if (!soundOn) return;
+  audio ??= new AudioContext();
+  void audio.resume();
+  SOUNDS[name]();
+}
+
+const soundButton = document.querySelector('#sound');
+const showSound = () => soundButton.setAttribute('aria-pressed', soundOn);
+soundButton.hidden = false;
+showSound();
+soundButton.addEventListener('click', () => {
+  soundOn = !soundOn;
+  showSound();
+  play('happy');
+  try {
+    localStorage.setItem('sound', soundOn ? 'on' : 'off');
+  } catch {
+    // See above.
+  }
+});
+addEventListener('click', (event) => {
+  if (event.target.closest('summary, nav a, .contact a')) play('tap');
+});
+
+/* The app in the frame has no sounds of its own; it says what happened. */
+const frame = document.querySelector('.app iframe');
+addEventListener('message', ({ source, data }) => {
+  if (source !== frame.contentWindow) return;
+  if (data === 'kooshi:tap') play('tap');
+  if (data === 'kooshi:eat') play('chew');
+});
 
 /* Kooshi: the same face as in the app (src/components/Kooshi.tsx). */
 
@@ -120,6 +201,7 @@ class Kooshi {
   /** Something falls into the mouth; then Kooshi chews and smiles. */
   async eat(from, text) {
     this.set('open');
+    play('open');
     await wait(180);
     if (!calm) {
       const start = from.getBoundingClientRect();
@@ -148,6 +230,7 @@ class Kooshi {
       bite.remove();
     }
     this.set('chew');
+    play('chew');
   }
 }
 
@@ -163,6 +246,15 @@ const loop = (now) => {
 };
 requestAnimationFrame(loop);
 
+/* Poke a face and it jumps. */
+faces.forEach((kooshi, holder) => {
+  if ('eyes' in holder.dataset) return;
+  holder.addEventListener('click', () => {
+    kooshi.jumpSpeed = -2.6;
+    play('boing');
+  });
+});
+
 /* The download button feeds Kooshi. The link itself works as usual. */
 
 const hero = faces.get(document.querySelector('#hero-face'));
@@ -170,6 +262,7 @@ document.querySelector('[data-feed]').addEventListener('click', async (event) =>
   await hero.eat(event.currentTarget, 'Kooshi.zip');
   await wait(800);
   hero.set('happy');
+  play('happy');
 });
 
 /* A taste of the questions the app asks first. */
@@ -200,10 +293,10 @@ const QUESTIONS = [
     ],
   ],
 ];
-const play = document.querySelector('#play');
-const say = play.querySelector('.say');
-const answers = play.querySelector('.answers');
-const player = faces.get(play.querySelector('.kooshi'));
+const game = document.querySelector('#play');
+const say = game.querySelector('.say');
+const answers = game.querySelector('.answers');
+const player = faces.get(game.querySelector('.kooshi'));
 function ask(index) {
   const [question, options] = QUESTIONS[index % QUESTIONS.length];
   say.textContent = question;
@@ -219,6 +312,7 @@ function ask(index) {
         say.textContent = reply;
         await wait(900);
         player.set('happy');
+        play('happy');
         await wait(1000);
         player.set('idle');
         ask(index + 1);
@@ -229,36 +323,16 @@ function ask(index) {
 }
 ask(0);
 
-/* Scrolling: the story lights up line by line, and each tour shows one step at a time. */
+/* The story lights up line by line. */
 
 const lines = [...document.querySelectorAll('.story span')];
-const tours = [...document.querySelectorAll('[data-tour]')].map((tour) => {
-  const steps = [...tour.querySelectorAll('li')];
-  const dots = tour.querySelector('.dots');
-  tour.style.setProperty('--steps', steps.length);
-  dots.append(...steps.map(() => document.createElement('i')));
-  return { tour, steps, dots: [...dots.children], current: -1 };
-});
-function onScroll() {
+const light = () =>
   lines.forEach((line) =>
     line.classList.toggle('lit', line.getBoundingClientRect().top < innerHeight * 0.68),
   );
-  for (const t of tours) {
-    const box = t.tour.getBoundingClientRect();
-    const progress = Math.max(0, Math.min(0.999, -box.top / (box.height - innerHeight)));
-    const next = Math.floor(progress * t.steps.length);
-    if (next === t.current) continue;
-    t.current = next;
-    t.steps.forEach((step, i) => {
-      step.classList.toggle('on', i === next);
-      step.classList.toggle('past', i < next);
-      t.dots[i].classList.toggle('on', i === next);
-    });
-  }
-}
-addEventListener('scroll', onScroll, { passive: true });
-addEventListener('resize', onScroll);
-onScroll();
+addEventListener('scroll', light, { passive: true });
+addEventListener('resize', light);
+light();
 
 const seen = new IntersectionObserver(
   (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')),

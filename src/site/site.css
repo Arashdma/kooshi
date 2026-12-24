@@ -1,0 +1,22 @@
+/* Settings and files belong to the real app. */
+aside > nav > button:last-child,
+aside > button {
+  display: none;
+}
+/* The page draws the window's title strip. */
+body aside {
+  padding-top: 12px;
+}
+@media (max-width: 767px) {
+  body aside {
+    padding: 4px 8px;
+  }
+  aside > h1 {
+    display: none;
+  }
+  aside > nav > button {
+    flex: 1 1 auto;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}

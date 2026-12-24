@@ -105,6 +105,7 @@ p {
   width: 54px;
 }
 .bar nav {
+  align-items: center;
   display: flex;
   gap: clamp(12px, 2.4vw, 30px);
   font-size: 16px;
@@ -116,6 +117,36 @@ p {
 }
 .bar nav a:hover {
   color: var(--ink);
+}
+
+#sound {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+#sound[hidden] {
+  display: none;
+}
+#sound:hover {
+  color: var(--ink);
+}
+#sound svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sound[aria-pressed='true'] .cross,
+#sound[aria-pressed='false'] .waves {
+  display: none;
 }
 
 .hero {
@@ -192,27 +223,34 @@ p {
   content: '';
   position: absolute;
   z-index: 1;
-  top: 1.2cqw;
-  left: 1.2cqw;
-  width: 0.8cqw;
+  top: 14px;
+  left: 14px;
+  width: 11px;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #ed6a5e;
   box-shadow:
-    1.4cqw 0 #f5bf4f,
-    2.8cqw 0 #61c554;
+    18px 0 #f5bf4f,
+    36px 0 #61c554;
 }
-.window {
-  container-type: inline-size;
-}
-#media {
-  width: min(1120px, calc(100% - 36px));
+.app {
+  width: min(1180px, calc(100% - 36px));
   margin: 0 auto;
 }
-#media img,
-#media video {
+.app .window {
+  padding-top: 38px;
+}
+.app iframe {
   display: block;
   width: 100%;
+  height: min(710px, 78vh);
+  border: 0;
+}
+.app figcaption {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 16px;
+  text-align: center;
 }
 .js .reveal {
   opacity: 0;
@@ -253,30 +291,30 @@ p {
   font-size: clamp(18px, 2vw, 22px);
 }
 
-/* Four cards, one drawing style: thin lines and a single amber accent. */
-.install {
+/* Install and guide cards, one drawing style: thin lines and a single amber accent. */
+.cards {
   max-width: 1320px;
   margin: 0 auto;
   padding: 60px 22px clamp(90px, 16vh, 160px);
 }
-.install h2 {
+.cards h2 {
   margin-bottom: 32px;
 }
-.install ol {
+.cards ol {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   list-style: none;
   counter-reset: step;
 }
-.install li {
+.cards ol > li {
   position: relative;
   counter-increment: step;
   padding: 24px 24px 30px;
   border-radius: 24px;
   background: var(--surface);
 }
-.install li::before {
+.cards ol > li::before {
   content: counter(step, persian);
   position: absolute;
   top: 18px;
@@ -333,149 +371,95 @@ p {
     600 17px/1.4 system-ui,
     sans-serif;
 }
-.install h3 {
+.cards h3 {
   font-size: 23px;
   font-weight: 720;
 }
-.install bdi {
+.cards bdi {
   white-space: nowrap;
 }
-.install p {
+.cards li > p {
   margin-top: 8px;
   color: #cfccc5;
   font-size: 16px;
 }
 
-/* Tours: without the script the steps are a plain list; with it, one stage stays put while they change. */
-.tour ol {
-  display: grid;
-  gap: 72px;
-  list-style: none;
-  counter-reset: step;
+.guide ol {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
-.tour {
-  padding: 60px 22px;
+.guide ol > li {
+  grid-column: span 2;
 }
-.stage {
-  max-width: 1320px;
-  margin: 0 auto;
+.guide ol > li:nth-child(-n + 2) {
+  grid-column: span 3;
 }
-.tour h2 {
-  margin-bottom: 28px;
+.guide ol > li:nth-child(-n + 2) .pic {
+  height: 440px;
+  margin-bottom: 20px;
 }
-.tour li {
-  counter-increment: step;
-  display: grid;
-  gap: 28px;
-  align-items: center;
+.pic .play .kooshi,
+.pic .drop .kooshi {
+  width: 210px;
 }
-.tour h3 {
-  font-size: clamp(25px, 3vw, 38px);
-  font-weight: 720;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
-.tour h3::before {
-  content: counter(step, persian);
-  display: inline-grid;
-  place-items: center;
-  width: 1.6em;
-  height: 1.6em;
-  margin-left: 16px;
-  border-radius: 50%;
+.chips span {
+  padding: 8px 16px;
+  border: 1px solid #ffffff33;
+  border-radius: 13px;
+  color: var(--muted);
+}
+.chips .chosen {
+  border-color: var(--amber);
   background: var(--amber);
   color: var(--bg);
-  font-size: 0.72em;
-  font-weight: 800;
+  font-weight: 700;
 }
-.tour .text p {
-  margin-top: 14px;
-  color: #cfccc5;
-  font-size: clamp(17px, 1.6vw, 21px);
+.left {
+  width: min(260px, 100%);
 }
-.figure {
-  display: grid;
-  place-items: center;
-  min-width: 0;
+.left div {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
 }
-.figure.window {
+.left b {
+  color: var(--amber);
+}
+.left i {
   display: block;
+  height: 14px;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: linear-gradient(to left, #ffffff30 64%, transparent 64% 66%, var(--amber) 66%);
 }
-.dots {
-  display: none;
+.rows {
+  width: min(260px, 100%);
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+.rows li + li {
+  border-top: 1px solid var(--line);
+}
+.rows b {
+  color: var(--muted);
+  font-weight: 600;
+}
+.rows .red {
+  color: #f47c72;
+}
+.rows .green {
+  color: #8fd6b4;
 }
 
-.js .tour {
-  height: calc(var(--steps) * 85vh + 40vh);
-  padding: 0;
-}
-.js .stage {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  height: 100svh;
-  padding: 92px 22px 28px;
-}
-.js .tour h2 {
-  margin-bottom: 10px;
-}
-.js .tour ol {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: block;
-}
-.js .tour li {
-  position: absolute;
-  inset: 0;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
-  gap: clamp(28px, 5vw, 84px);
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.35s,
-    visibility 0s 0.35s;
-}
-.js .tour.wide li {
-  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);
-}
-.js .tour li.on {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 0.45s 0.12s;
-}
-.js .tour li .figure {
-  translate: 0 36px;
-  transition: translate 0.7s var(--ease);
-}
-.js .tour li.past .figure {
-  translate: 0 -36px;
-}
-.js .tour li.on .figure {
-  translate: 0;
-}
-.js .dots {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-.dots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 8px;
-  background: #ffffff30;
-  transition:
-    width 0.3s var(--ease),
-    background 0.3s;
-}
-.dots i.on {
-  width: 30px;
-  background: var(--amber);
-}
-
-.kooshi.big {
-  width: min(340px, 72%);
-}
 .play {
   display: grid;
   justify-items: center;
@@ -534,7 +518,7 @@ p {
   pointer-events: none;
 }
 .drop {
-  --fall: 150px;
+  --fall: 72px;
   position: relative;
   display: grid;
   place-items: center;
@@ -554,7 +538,7 @@ p {
   color: var(--bg);
   clip-path: polygon(0 0, 70% 0, 100% 24%, 100% 100%, 0 100%);
 }
-.on .pdf {
+.pdf {
   animation: feed 2.4s 0.3s infinite;
 }
 @keyframes feed {
@@ -688,35 +672,28 @@ footer a {
 }
 
 @media (max-width: 1080px) {
-  .install ol {
+  .cards ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guide ol > li:nth-child(n) {
+    grid-column: auto;
+  }
+  .guide ol > li:last-child {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 760px) {
-  .install ol {
+  .cards ol {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .app {
+    width: calc(100% - 20px);
   }
   .pic {
     height: 150px;
   }
   .bar nav {
     font-size: 14px;
-  }
-  .js .stage {
-    padding: 78px 20px 20px;
-  }
-  .js .tour li,
-  .js .tour.wide li {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    align-content: start;
-    gap: 22px;
-  }
-  .js .tour li .figure {
-    align-self: center;
-  }
-  .drop {
-    --fall: 96px;
   }
 }
 @media (max-width: 420px) {

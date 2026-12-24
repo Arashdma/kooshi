@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -40,9 +41,59 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-export default defineConfig({
+/** The live app on the landing page: plain files, so the site's own policy covers them. */
+function landingPage(): Plugin {
+  const own = (file: string) => fileURLToPath(new URL(`src/site/${file}`, import.meta.url));
+  return {
+    name: 'kooshi:landing-page',
+    enforce: 'pre',
+    resolveId: (id) =>
+      /\/platform\/(storage|read-file)$/.exec(id) && own(`${id.split('/').at(-1)}.ts`),
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => html.replace('src/main', 'src/site/main'),
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['index.html'];
+        if (page?.type !== 'asset') throw new Error('index.html is missing from the bundle');
+        // Without modules the page also opens straight from a folder.
+        page.source = String(page.source)
+          .replace('type="module"', 'defer')
+          .replaceAll(' crossorigin', '');
+      },
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   define: { __VERSION__: JSON.stringify(process.env.npm_package_version) },
-  plugins: [react(), tailwind(), viteSingleFile(), contentSecurityPolicy()],
-  build: { target: 'safari17.4', assetsInlineLimit: Infinity, chunkSizeWarningLimit: Infinity },
   test: { include: ['tests/**/*.test.ts'] },
-});
+  ...(mode === 'site'
+    ? {
+        base: './',
+        plugins: [landingPage(), react(), tailwind()],
+        build: {
+          target: 'safari17.4',
+          outDir: 'site/demo',
+          assetsInlineLimit: 0,
+          modulePreload: false,
+          rolldownOptions: {
+            output: {
+              format: 'iife',
+              entryFileNames: 'app.js',
+              assetFileNames: '[name][extname]',
+            },
+          },
+        },
+      }
+    : {
+        plugins: [react(), tailwind(), viteSingleFile(), contentSecurityPolicy()],
+        build: {
+          target: 'safari17.4',
+          assetsInlineLimit: Infinity,
+          chunkSizeWarningLimit: Infinity,
+        },
+      }),
+}));

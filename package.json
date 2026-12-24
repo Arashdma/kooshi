@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "mac": "npm run build && bash macos/build.sh",
+    "site": "tsc --noEmit && vite build --mode site",
     "test": "vitest run",
     "test:offline": "mkdir -p build && swiftc macos/tests/main.swift macos/OfflineWebView.swift -o build/offline-test && build/offline-test",
     "format": "prettier --write ."

@@ -158,6 +158,7 @@ open build/Kooshi.app
 | `npm run dev`          | Runs the page in a browser                            |
 | `npm test`             | Unit tests, with made-up statements only              |
 | `npm run test:offline` | Proves the Mac app's web view cannot use a network    |
+| `npm run site`         | Rebuilds the live demo in `site/demo`                 |
 | `npm run mac`          | Builds `build/Kooshi.app` for Apple silicon and Intel |
 
 ```
@@ -166,7 +167,8 @@ src/platform/   Files and storage.
 src/features/   One folder per screen.
 src/components/ Shared UI, and Kooshi.
 macos/          The Mac shell, in Swift.
-site/           The landing page: plain HTML, CSS and one script, no build step.
+src/site/       What the live demo on the landing page swaps out: storage and file reading.
+site/           The landing page: plain HTML, CSS and one script. Only `demo/` is built.
 ```
 
 Adding a bank: columns are found by their Persian headings, so many statements already work. If yours does not, add its headings to `HEADERS` in `src/domain/statement.ts`, its descriptions to `src/domain/payee.ts`, and a test with invented data. Never commit or attach a real statement.
