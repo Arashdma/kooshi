@@ -5,7 +5,7 @@ export const LINKS = {
   estedad: 'https://fonts.google.com/specimen/Estedad',
   email: 'mailto:arashdma@gmail.com?subject=Kooshi',
   telegram: 'https://t.me/arashdma',
-  guide: 'https://github.com/Arashdma/kooshi#readme',
+  guide: 'https://kooshi.pages.dev/#guide',
   releases: 'https://github.com/Arashdma/kooshi/releases/latest',
   author: 'https://arashdma.github.io/Arashdma-Portfolio/',
 };

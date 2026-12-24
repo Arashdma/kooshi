@@ -240,6 +240,34 @@ p {
 .app .window {
   padding-top: 38px;
 }
+.film {
+  position: relative;
+  width: min(1180px, calc(100% - 36px));
+  margin: 0 auto clamp(56px, 9vh, 96px);
+  overflow: hidden;
+  border: 1px solid #ffffff1f;
+  border-radius: 18px;
+}
+.film video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+}
+.film .button {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  margin: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  translate: -50%;
+}
+.film .button svg {
+  width: 17px;
+  margin-inline-start: 12px;
+}
 .app iframe {
   display: block;
   width: 100%;
@@ -602,6 +630,7 @@ p {
   margin-bottom: 26px;
 }
 .faq details {
+  overflow: hidden;
   border-bottom: 1px solid var(--line);
 }
 .faq summary {
@@ -629,12 +658,29 @@ p {
   rotate: 45deg;
   transition: rotate 0.25s var(--ease);
 }
-.faq [open] summary::after {
+.faq [open]:not(.closing) summary::after {
   rotate: 225deg;
 }
+.faq bdi {
+  overflow-wrap: anywhere;
+}
 .faq details p {
+  transition:
+    opacity 0.3s,
+    translate 0.38s var(--ease);
   padding: 0 0 24px 36px;
   color: #cfccc5;
+}
+
+.faq .closing p {
+  opacity: 0;
+  translate: 0 -8px;
+}
+@starting-style {
+  .faq [open] p {
+    opacity: 0;
+    translate: 0 -8px;
+  }
 }
 
 .contact {
@@ -686,8 +732,15 @@ footer a {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app {
+  .app,
+  .film {
     width: calc(100% - 20px);
+  }
+  .film .button {
+    bottom: 5%;
+    min-height: 44px;
+    padding: 0 22px;
+    font-size: 16px;
   }
   .pic {
     height: 150px;

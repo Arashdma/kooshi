@@ -246,6 +246,55 @@ const loop = (now) => {
 };
 requestAnimationFrame(loop);
 
+/* The film waits behind one button, and brings it back at the end. */
+const film = document.querySelector('.film video');
+const start = Object.assign(document.createElement('button'), {
+  type: 'button',
+  className: 'button',
+  innerHTML:
+    'پولم کوش؟ <svg viewBox="0 0 17 20" fill="currentColor" aria-hidden="true"><path d="M17 1v18L1 10Z"/></svg>',
+});
+start.setAttribute('aria-label', 'پخش ویدیو');
+film.controls = false;
+film.after(start);
+start.addEventListener('click', () => {
+  film.muted = !soundOn;
+  void film.play();
+});
+film.addEventListener('play', () => {
+  film.controls = true;
+  start.style.display = 'none';
+});
+film.addEventListener('ended', () => {
+  film.controls = false;
+  start.style.display = '';
+  film.load();
+});
+
+/* Answers slide open and shut. Without this script they still open, just at once. */
+document.querySelectorAll('.faq details').forEach((item) => {
+  const summary = item.querySelector('summary');
+  const answer = item.querySelector('p');
+  let sliding;
+  summary.addEventListener('click', (event) => {
+    if (calm) return;
+    event.preventDefault();
+    const from = item.offsetHeight;
+    const opening = !item.open || item.classList.contains('closing');
+    sliding?.cancel();
+    item.open = true;
+    item.classList.toggle('closing', !opening);
+    const line = item.offsetHeight - item.clientHeight;
+    const to = summary.offsetHeight + line + (opening ? answer.offsetHeight : 0);
+    const timing = { duration: opening ? 380 : 280, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+    sliding = item.animate({ height: [`${from}px`, `${to}px`] }, timing);
+    sliding.onfinish = () => {
+      if (!opening) item.open = false;
+      item.classList.remove('closing');
+    };
+  });
+});
+
 /* Poke a face and it jumps. */
 faces.forEach((kooshi, holder) => {
   if ('eyes' in holder.dataset) return;

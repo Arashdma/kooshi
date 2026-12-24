@@ -6,7 +6,7 @@ import AppKit
 enum ExternalLink {
     static let email = "mailto:arashdma@gmail.com?subject=Kooshi"
     static let telegram = "https://t.me/arashdma"
-    static let guide = "https://github.com/Arashdma/kooshi#readme"
+    static let guide = "https://kooshi.pages.dev/#guide"
     static let releases = "https://github.com/Arashdma/kooshi/releases/latest"
     static let allowed: Set<String> = [
         email, telegram, guide, releases,

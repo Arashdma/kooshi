@@ -61,7 +61,18 @@
         <p class="small">رایگان، متن‌باز، کاملاً آفلاین</p>
       </section>
 
-      <!-- The app itself with made-up data, built by `npm run site`. The promo video can go above it. -->
+      <figure class="film reveal" id="film">
+        <video
+          src="video.mp4"
+          poster="img/poster.jpg"
+          preload="none"
+          controls
+          playsinline
+          aria-label="ویدیوی معرفی کوشی"
+        ></video>
+      </figure>
+
+      <!-- The app itself with made-up data, built by `npm run site`. -->
       <figure class="app reveal" id="app">
         <div class="window">
           <iframe src="demo/index.html" title="کوشی با داده‌ی نمونه" loading="lazy"></iframe>
@@ -243,6 +254,21 @@
           <p>
             از تنظیمات یه نسخه‌ی پشتیبان با پسوند <bdi>.kooshi</bdi> ذخیره کن و روی مک جدید روش
             دوبار کلیک کن. رمز نداره، پس برای کسی نفرستش.
+          </p>
+        </details>
+        <details>
+          <summary>نسخه‌ی جدید اومد، از کجا بفهمم؟</summary>
+          <p>
+            کوشی آفلاینه، پس خودش خبردار نمی‌شه. پایین تنظیمات «تازه‌ترش اومده؟» رو بزن. کوشی رو
+            ببند و نسخه‌ی تازه رو بنداز جای قبلی. داده‌هات سر جاشون می‌مونن.
+          </p>
+        </details>
+        <details>
+          <summary>چطور کامل پاکش کنم؟</summary>
+          <p>
+            از تنظیمات «پاک کن» رو بزن و تیک اسم‌ها رو هم بذار، بعد برنامه رو بنداز توی سطل. اگه
+            می‌خوای هیچی نمونه، پوشه‌ی <bdi dir="ltr">~/Library/Application Support/Koosh</bdi> رو
+            هم پاک کن.
           </p>
         </details>
         <details>
