@@ -1,0 +1,125 @@
+import { useState, type ReactNode } from 'react';
+import { CircleQuestionMark, Plus } from 'lucide-react';
+import type { PageProps } from '../../app/App';
+import { Button } from '../../components/Button';
+import { CATEGORY_STYLE } from '../../components/category-style';
+import { categoryName } from '../../domain/categories';
+import { formatDay } from '../../domain/dates';
+import { formatMoney, formatNumber, normalize, toPersianDigits } from '../../domain/text';
+import type { AppState, Entry } from '../../domain/types';
+import { CashDialog } from './CashDialog';
+import { EditDialog } from './EditDialog';
+
+interface Props extends PageProps {
+  picker: ReactNode;
+  query: string;
+  onQuery: (query: string) => void;
+}
+export function TransactionsPage({ state, entries, month, update, picker, query, onQuery }: Props) {
+  const [editing, setEditing] = useState<Entry | null>(null);
+  const [isAddingCash, setIsAddingCash] = useState(false);
+  const wanted = normalize(query);
+  const visible = entries.filter(
+    (e) => e.month === month && (!wanted || searchText(e, state).includes(wanted)),
+  );
+  const days = Map.groupBy(visible, (e) => e.date);
+
+  return (
+    <>
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">تراکنش‌ها</h1>
+          <p className="text-muted">{formatNumber(visible.length)} تا</p>
+        </div>
+        {picker}
+      </header>
+      <div className="mb-5 flex gap-2">
+        <input
+          type="search"
+          aria-label="جستجو"
+          placeholder="جستجو"
+          className="field"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+        />
+        <Button variant="outline" onClick={() => setIsAddingCash(true)}>
+          <Plus />
+          خرج نقدی
+        </Button>
+      </div>
+      {!visible.length && <p className="panel p-10 text-center text-muted">پیدا نشد</p>}
+      {[...days].map(([date, list]) => (
+        <section key={date} className="mb-5">
+          <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted">{formatDay(date)}</h2>
+          <ul className="panel divide-y divide-line overflow-hidden">
+            {list.map((entry) => (
+              <li key={entry.id}>
+                <Row entry={entry} state={state} onOpen={() => setEditing(entry)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {editing && (
+        <EditDialog
+          entry={editing}
+          hasSiblings={entries.some(
+            (e) => e.id !== editing.id && e.payee.key === editing.payee.key,
+          )}
+          state={state}
+          update={update}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {isAddingCash && (
+        <CashDialog
+          state={state}
+          month={month}
+          update={update}
+          onClose={() => setIsAddingCash(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function searchText(entry: Entry, state: AppState): string {
+  const { payee, bank, text, date } = entry;
+  const label = entry.known ? [entry.name, categoryName(entry.category, state)] : [];
+  return normalize([...label, payee.kind, payee.code, payee.person, bank, text, date].join(' '));
+}
+
+function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: () => void }) {
+  const { payee, amount } = entry;
+  const style = entry.known
+    ? CATEGORY_STYLE[entry.category]
+    : { icon: CircleQuestionMark, color: 'var(--attention)' };
+  const category = entry.known ? categoryName(entry.category, state) : '';
+  const title = entry.known ? entry.name || category : 'نشناختم';
+  const about = entry.known
+    ? title === category
+      ? ''
+      : category
+    : [payee.kind, payee.person].filter(Boolean).join('، ');
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-3.5 px-5 py-2.5 text-start transition-colors hover:bg-hover/60"
+    >
+      <style.icon className="size-5 shrink-0" style={{ color: style.color }} />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate font-medium ${entry.known ? '' : 'text-attention'}`}>
+          {title}
+        </span>
+        <span className="block truncate text-sm text-muted">
+          {[about, entry.bank, toPersianDigits(entry.time)].filter(Boolean).join('، ')}
+        </span>
+      </span>
+      <span className={`shrink-0 font-medium ${amount > 0 ? 'text-positive' : ''}`}>
+        {amount > 0 && '+ '}
+        {formatMoney(amount)}
+      </span>
+    </button>
+  );
+}

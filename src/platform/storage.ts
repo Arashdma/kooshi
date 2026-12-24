@@ -1,0 +1,46 @@
+/** Saves the state on this Mac. Inside the Mac app that is a file; in a browser it is localStorage. */
+import type { AppState } from '../domain/types';
+import { emptyState, parseState } from '../domain/state';
+
+interface NativeBridge {
+  postMessage(message: { type: 'save' | 'export'; data: string; name?: string }): void;
+}
+declare global {
+  interface Window {
+    webkit?: { messageHandlers?: { koosh?: NativeBridge } };
+    /** Saved state, injected by the Mac app before the page loads. */
+    __KOOSH__?: unknown;
+  }
+}
+
+const STORAGE_KEY = 'koosh';
+const bridge = window.webkit?.messageHandlers?.koosh;
+export const isMacApp = bridge !== undefined;
+
+export function loadState(): { state: AppState; damaged: boolean } {
+  try {
+    const saved = isMacApp
+      ? window.__KOOSH__
+      : JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    return { state: saved ? parseState(saved) : emptyState(), damaged: false };
+  } catch {
+    return { state: emptyState(), damaged: true };
+  }
+}
+
+export function saveState(state: AppState): void {
+  const data = JSON.stringify(state);
+  if (bridge) bridge.postMessage({ type: 'save', data });
+  else localStorage.setItem(STORAGE_KEY, data);
+}
+
+export function exportBackup(state: AppState): void {
+  const name = `koosh-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const data = JSON.stringify(state, null, 1);
+  if (bridge) return bridge.postMessage({ type: 'export', name, data });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}

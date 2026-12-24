@@ -1,0 +1,62 @@
+/** Works out who a transaction was with, from the bank's description. */
+import type { Label, Payee, Transaction } from './types';
+
+interface Recognised {
+  payee: Payee;
+  /** Set when the description alone settles what this is. */
+  label?: Label;
+}
+const tag = (key: string, kind: string, category: Label['category'], name: string): Recognised => ({
+  payee: { key: `tag:${key}`, kind },
+  label: { category, name },
+});
+
+export function recognise({ text, amount }: Transaction): Recognised {
+  const isDeposit = amount > 0;
+  if (/اصلاح (سند|کارمزد)/.test(text))
+    return tag('reversal', 'برگشت پول', 'transfer', 'برگشت تراکنش ناموفق');
+  if (/کارمزد/.test(text)) return tag('fee', 'کارمزد بانک', 'fees', 'کارمزد بانک');
+  if (/تپسی/.test(text)) return tag('tapsi', 'برداشت مستقیم', 'transport', 'تپسی');
+  if (/اسنپ ?فود/.test(text)) return tag('snappfood', 'برداشت مستقیم', 'eatingOut', 'اسنپ‌فود');
+  if (isDeposit && /واریز حقوق/.test(text)) return tag('salary', 'حقوق', 'income', 'حقوق');
+  if (isDeposit && /سهام عدالت/.test(text))
+    return tag('dividend', 'سود', 'income', 'سود سهام عدالت');
+  if (/پرداخت قبض/.test(text)) return { payee: { key: '', kind: 'قبض' } };
+
+  const person = personName(text);
+  const find = (pattern: RegExp) => text.match(pattern)?.[1];
+  const payee = (prefix: string, kind: string, code: string): Recognised => ({
+    payee: { key: `${prefix}:${code}`, kind, code, person },
+  });
+
+  const terminal = find(/پایانه فروش (\d{6,10})/);
+  if (terminal) return payee('pos', 'کارت‌خوان', terminal);
+  const gateway = /خرید/.test(text) && find(/اینترنت (\d{6,10})/);
+  if (gateway) return payee('net', 'خرید اینترنتی', gateway);
+  const card = isDeposit ? find(/از ک (\d{16})/) : find(/به (?:ک|کارت شماره:?) (\d{16})/);
+  if (card)
+    return isDeposit
+      ? payee('from', 'واریز کارت‌به‌کارت', card)
+      : payee('card', 'کارت‌به‌کارت', card);
+  const account = find(/شماره سپرده:? (\d{12,22})/) ?? find(/(?:^|\D)(\d{24})(?!\d)/);
+  if (account)
+    return isDeposit
+      ? payee('fromiban', 'واریز از حساب', account)
+      : payee('iban', 'انتقال به حساب', account);
+  return { payee: { key: '', kind: isDeposit ? 'واریز' : 'برداشت', person } };
+}
+
+function personName(text: string): string | undefined {
+  const match =
+    text.match(/بنام:? (?!از درگاه)(.+?)(?= - | ?از درگاه| ?بانک |$)/) ??
+    text.match(/\d{24} ?(?:به|از) (.+?) ش\.پ/) ??
+    text.match(/\d{10,} - ([^\d-]{4,40})$/);
+  return match?.[1].trim();
+}
+
+/** The document number that a reversal cancels. */
+export const reversedDocument = (text: string) =>
+  /اصلاح (سند|کارمزد)/.test(text) ? text.match(/سند(?: شماره)?:? ?(\d+)/)?.[1] : undefined;
+
+/** Rules are looked up by payee, then by the person's name, which stays the same across their accounts. */
+export const personKey = (person: string) => `name:${person}`;

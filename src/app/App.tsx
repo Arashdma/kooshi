@@ -1,0 +1,227 @@
+import { useMemo, useRef, useState } from 'react';
+import { Button } from '../components/Button';
+import { Dialog } from '../components/Dialog';
+import { demoState } from '../domain/demo';
+import { identify, rememberAnswers } from '../domain/identify';
+import { emptyState } from '../domain/state';
+import type { AppState, Entry, Month } from '../domain/types';
+import { IdentifyPage } from '../features/identify/IdentifyPage';
+import { Onboarding } from '../features/onboarding/Onboarding';
+import { ReportPage } from '../features/report/ReportPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
+import { TransactionsPage } from '../features/transactions/TransactionsPage';
+import { exportBackup } from '../platform/storage';
+import { FileDrop } from './FileDrop';
+import { importFiles, type Notice } from './import-files';
+import { MonthPicker } from './MonthPicker';
+import { Notices } from './Notices';
+import { Sidebar, type View } from './Sidebar';
+import { useAppState, type Update } from './use-app-state';
+
+/** What every page receives. */
+export interface PageProps {
+  state: AppState;
+  entries: Entry[];
+  month: Month;
+  update: Update;
+}
+
+const DAMAGED: Notice = {
+  tone: 'error',
+  title: 'داده‌ی قبلی خونده نشد.',
+  detail: 'نسخه‌ی پشتیبانت رو بازیابی کن.',
+};
+
+export function App() {
+  const { state, latest, commit, update, damaged } = useAppState();
+  const [view, setView] = useState<View>('report');
+  const [chosenMonth, setChosenMonth] = useState<Month | null>(null);
+  const [query, setQuery] = useState('');
+  const [notices, setNotices] = useState<Notice[]>(damaged ? [DAMAGED] : []);
+  const [isReading, setIsReading] = useState(false);
+  const [isAskingAgain, setIsAskingAgain] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const entries = useMemo(() => identify(state), [state]);
+  const { months, busiest } = useMemo(() => countMonths(entries), [entries]);
+  const month = chosenMonth && months.includes(chosenMonth) ? chosenMonth : busiest;
+
+  const pickFile = () => fileInput.current?.click();
+  const show = (next: View, search = '') => {
+    setView(next);
+    setQuery(search);
+    scrollTo(0, 0);
+  };
+  const addFiles = async (files: File[]) => {
+    if (!files.length || isReading) return;
+    setIsReading(true);
+    setNotices([]);
+    const result = await importFiles(files, latest.current);
+    if (result.state !== latest.current) commit(result.state);
+    setNotices(result.notices);
+    setIsReading(false);
+  };
+  const files = (
+    <>
+      <FileDrop onFiles={addFiles} />
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".pdf,.csv,.tsv,.txt,.json"
+        multiple
+        hidden
+        onChange={(event) => {
+          void addFiles([...(event.target.files ?? [])]);
+          event.target.value = '';
+        }}
+      />
+    </>
+  );
+
+  if (!month || isAskingAgain) {
+    return (
+      <>
+        {files}
+        <Onboarding
+          startAtFile={state.onboarded && !isAskingAgain}
+          hasStatements={month !== undefined}
+          isReading={isReading}
+          error={notices.find((n) => n.tone === 'error')?.detail}
+          onAnswers={(profile, persona) =>
+            update((s) => ({
+              ...s,
+              profile: { ...s.profile, ...profile },
+              persona: persona ?? s.persona,
+              onboarded: true,
+            }))
+          }
+          onDone={() => {
+            setIsAskingAgain(false);
+            show('report');
+          }}
+          onPickFile={pickFile}
+          onDemo={() => {
+            setNotices([]);
+            update((s) => ({ ...demoState(), profile: s.profile, persona: s.persona }));
+          }}
+        />
+      </>
+    );
+  }
+
+  const page: PageProps = { state, entries, month, update };
+  const unknownCount = entries.filter((e) => !e.known && e.month === month).length;
+  const picker = <MonthPicker month={month} months={months} onChange={setChosenMonth} />;
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {files}
+      <Sidebar
+        view={view}
+        unknownCount={unknownCount}
+        isReading={isReading}
+        onView={show}
+        onAddFile={pickFile}
+      />
+      <main className="min-w-0 flex-1 p-4 pb-16 md:px-8 md:pt-9">
+        <div className="mx-auto max-w-[1080px]">
+          {state.demo && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-soft py-2 ps-5 pe-2">
+              <span className="flex-1">این‌ها نمونه‌ست.</span>
+              <Button
+                size="sm"
+                onClick={() =>
+                  update((s) => ({
+                    ...emptyState(),
+                    profile: s.profile,
+                    persona: s.persona,
+                    onboarded: true,
+                  }))
+                }
+              >
+                صورت‌حساب خودم
+              </Button>
+            </div>
+          )}
+          <Notices notices={notices} onClose={() => setNotices([])} />
+          {view === 'report' && (
+            <ReportPage
+              {...page}
+              picker={picker}
+              onIdentify={() => show('identify')}
+              onSearch={(search) => show('transactions', search)}
+            />
+          )}
+          {view === 'identify' && (
+            <IdentifyPage
+              {...page}
+              picker={picker}
+              onMonth={setChosenMonth}
+              onReport={() => show('report')}
+            />
+          )}
+          {view === 'settings' && (
+            <SettingsPage
+              onBackup={() => exportBackup(state)}
+              onRestore={pickFile}
+              onAskAgain={() => {
+                setNotices([]);
+                setIsAskingAgain(true);
+              }}
+              onClear={() => setIsClearing(true)}
+            />
+          )}
+          {view === 'transactions' && (
+            <TransactionsPage {...page} picker={picker} query={query} onQuery={setQuery} />
+          )}
+        </div>
+      </main>
+      {isClearing && (
+        <Dialog
+          title="تراکنش‌ها پاک بشن؟"
+          description="اسم‌هایی که یادم دادی می‌مونن."
+          onClose={() => setIsClearing(false)}
+          footer={
+            <>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setIsClearing(false);
+                  setNotices([]);
+                  update(
+                    (s) => ({
+                      ...s,
+                      transactions: [],
+                      manual: [],
+                      overrides: {},
+                      rules: rememberAnswers(s),
+                    }),
+                    'پاک شد',
+                  );
+                }}
+              >
+                پاک کن
+              </Button>
+              <Button variant="outline" onClick={() => setIsClearing(false)}>
+                نه
+              </Button>
+            </>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function countMonths(entries: Entry[]): { months: Month[]; busiest: Month | undefined } {
+  const counts = new Map<Month, number>();
+  for (const { month } of entries) counts.set(month, (counts.get(month) ?? 0) + 1);
+  const months = [...counts.keys()].sort();
+  const busiest = months
+    .toReversed()
+    .reduce<Month | undefined>(
+      (best, m) => (!best || counts.get(m)! > counts.get(best)! ? m : best),
+      undefined,
+    );
+  return { months, busiest };
+}

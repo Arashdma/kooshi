@@ -1,0 +1,177 @@
+import { describe, expect, test } from 'vitest';
+import { answer, identify, rememberAnswers, suggestByRoutine } from '../src/domain/identify';
+import { emptyState, parseState } from '../src/domain/state';
+import { onlyNew } from '../src/domain/statement';
+import type { AppState, CategoryId, Entry, Transaction } from '../src/domain/types';
+import { cardTransfer, shop, transaction } from './helpers';
+
+const run = (transactions: Transaction[], state: Partial<AppState> = {}) => {
+  const entries = identify({ ...emptyState(), transactions, ...state });
+  return transactions.map((t) => entries.find((e) => e.id === t.id)!);
+};
+const category = (entry: Entry) => (entry.known ? entry.category : undefined);
+const suggestion = (entry: Entry) => (entry.known ? undefined : entry.suggestion);
+
+describe('remembering payees', () => {
+  const azar = shop('1405/09/05', 300_000);
+  const dey = shop('1405/10/05', 400_000);
+  test('one answer is applied to the same terminal next month', () => {
+    const entries = run([azar, dey], {
+      overrides: { [azar.id]: { category: 'groceries', name: 'نانوایی' } },
+    });
+    expect(entries[1]).toMatchObject({ known: true, category: 'groceries', name: 'نانوایی' });
+  });
+  test('an answer for one transaction only is not remembered', () => {
+    const entries = run([azar, dey], {
+      overrides: { [azar.id]: { category: 'groceries', name: '', onlyThis: true } },
+    });
+    expect(entries[1].known).toBe(false);
+  });
+  test('conflicting answers are asked again', () => {
+    const third = shop('1405/10/06', 100_000);
+    const overrides = {
+      [azar.id]: { category: 'groceries', name: '' },
+      [dey.id]: { category: 'gifts', name: '' },
+    } as const;
+    expect(run([azar, dey, third], { overrides })[2].known).toBe(false);
+  });
+  test('a person is recognised on another card', () => {
+    const other = cardTransfer('1405/10/01', 18_000_000, '5022290000000009');
+    expect(
+      category(
+        run([other], { rules: { 'name:مالک نمونه': { category: 'home', name: 'اجاره' } } })[0],
+      ),
+    ).toBe('home');
+  });
+  test('answers survive removing the transactions', () => {
+    const state = {
+      ...emptyState(),
+      transactions: [azar],
+      overrides: { [azar.id]: { category: 'groceries', name: 'نانوایی' } as const },
+    };
+    expect(category(run([dey], { rules: rememberAnswers(state) })[0])).toBe('groceries');
+  });
+  test('an unusually large purchase at a known place is asked about', () => {
+    const small = [1, 2, 3, 4].map((d) => shop(`1405/09/0${d}`, 50_000));
+    const large = shop('1405/09/20', 4_000_000);
+    const entries = run([...small, large], {
+      rules: { 'pos:90000001': { category: 'groceries', name: '' } },
+    });
+    expect(entries[4]).toMatchObject({ known: false, unusual: true });
+  });
+});
+
+describe('answer', () => {
+  const small = [1, 2, 3, 4].map((d) => shop(`1405/09/0${d}`, 50_000));
+  const large = shop('1405/09/20', 4_000_000);
+  const state = { ...emptyState(), transactions: [...small, large] };
+  const asked = identify(state).find((e) => e.id === large.id)!;
+  const label = { category: 'groceries', name: 'فروشگاه' } as const;
+  test('a remembered answer settles the transaction and everything else there', () => {
+    expect(identify(answer(state, asked, label, true)).every((e) => e.known)).toBe(true);
+  });
+  test('otherwise only the one transaction is settled', () => {
+    expect(identify(answer(state, asked, label, false)).filter((e) => e.known)).toHaveLength(1);
+  });
+});
+
+describe('over several months', () => {
+  /** Adds a statement the way the app does, and returns only its entries. */
+  const importInto = (state: AppState, statement: Transaction[]) => {
+    const next = {
+      ...state,
+      transactions: [...state.transactions, ...onlyNew(state.transactions, statement)],
+    };
+    const ids = new Set(statement.map((t) => t.id));
+    return { next, entries: identify(next).filter((e) => ids.has(e.id)) };
+  };
+  const answerAll = (state: AppState, category: CategoryId, name: string) =>
+    identify(state).reduce((s, e) => (e.known ? s : answer(s, e, { category, name }, true)), state);
+
+  test.each([
+    ['terminal', (date: string) => shop(date, 300_000)],
+    [
+      'gateway',
+      (date: string) => transaction(date, -300_000, 'خرید کالا و خدمات از اینترنت 90000030 نمونه'),
+    ],
+    ['card', (date: string) => cardTransfer(date, 300_000)],
+    [
+      'account',
+      (date: string) =>
+        transaction(date, -300_000, `انتقال وجه به شبا ${'2'.repeat(24)} به گیرنده`),
+    ],
+  ])('a %s named in Mehr is still known in Azar, after saving and reopening', (_, make) => {
+    let { next: state } = importInto(emptyState(), [make('1405/07/05')]);
+    state = answerAll(state, 'health', 'باشگاه');
+    state = parseState(JSON.parse(JSON.stringify(state)));
+    const { entries } = importInto(state, [make('1405/09/05')]);
+    expect(entries).toMatchObject([
+      { known: true, category: 'health', name: 'باشگاه', month: '1405/09' },
+    ]);
+  });
+  test('correcting the payee later wins from then on', () => {
+    let { next: state } = importInto(emptyState(), [shop('1405/07/05', 300_000)]);
+    state = answerAll(state, 'health', 'باشگاه');
+    const august = importInto(state, [shop('1405/08/05', 300_000)]);
+    state = answer(august.next, august.entries[0], { category: 'clothing', name: 'بوتیک' }, true);
+    expect(importInto(state, [shop('1405/09/05', 300_000)]).entries[0]).toMatchObject({
+      category: 'clothing',
+    });
+  });
+  test('transfers to a known person may be of any size', () => {
+    const { next } = importInto(emptyState(), [cardTransfer('1405/09/01', 50_000)]);
+    const state = answerAll(next, 'family', 'خواهرم');
+    expect(importInto(state, [cardTransfer('1405/09/09', 9_000_000)]).entries[0].known).toBe(true);
+  });
+  test('a single small purchase is enough to question a huge one', () => {
+    const { next } = importInto(emptyState(), [shop('1405/09/01', 50_000)]);
+    const state = answerAll(next, 'groceries', 'بوفه');
+    expect(importInto(state, [shop('1405/09/09', 4_000_000)]).entries[0]).toMatchObject({
+      known: false,
+      unusual: true,
+    });
+  });
+});
+
+describe('recognising without help', () => {
+  test('salary at the end of a month counts for the next one', () => {
+    expect(run([transaction('1405/09/30', 90_000_000, 'واریز حقوق')])[0]).toMatchObject({
+      category: 'income',
+      month: '1405/10',
+    });
+  });
+  test('salary on the first stays in its month', () => {
+    expect(run([transaction('1405/09/01', 90_000_000, 'واریز حقوق')])[0].month).toBe('1405/09');
+  });
+  test('moving money to an own account is not spending', () => {
+    const account = '1'.repeat(24);
+    const move = transaction('1405/09/03', -5_000_000, `انتقال وجه به شبا ${account} به مالک`);
+    expect(category(run([move], { ownAccounts: [account] })[0])).toBe('transfer');
+  });
+  test('a failed purchase and its reversal cancel out', () => {
+    const failed = shop('1405/09/03', 200_000, '90000001', { documentNo: '777' });
+    const reversal = transaction('1405/09/03', 200_000, 'اصلاح سند شماره: 777');
+    expect(run([failed, reversal]).map(category)).toEqual(['transfer', 'transfer']);
+  });
+});
+
+describe('suggestions', () => {
+  const profile = { day: 'commute', homeAt: 19, onTheWay: 'groceries' } as const;
+  // 1405/10/01 is a Tuesday, 1405/10/04 a Friday.
+  const at = (date: string, time: string) => ({ date, time, amount: -8_000_000 });
+  test('shopping on the way home follows the routine', () => {
+    expect(suggestByRoutine(at('1405/10/01', '18:30'), profile)?.category).toBe('groceries');
+    expect(
+      suggestByRoutine(at('1405/10/01', '18:30'), { ...profile, onTheWay: 'eatingOut' })?.category,
+    ).toBe('eatingOut');
+  });
+  test('the routine does not apply on Friday or without an answer', () => {
+    expect(suggestByRoutine(at('1405/10/04', '18:30'), profile)).toBeUndefined();
+    expect(suggestByRoutine(at('1405/10/01', '18:30'), {})).toBeUndefined();
+  });
+  test('rent is only suggested to people who rent', () => {
+    const rent = cardTransfer('1405/10/01', 18_000_000);
+    expect(suggestion(run([rent], { profile: { living: 'rent' } })[0])?.category).toBe('home');
+    expect(suggestion(run([rent], { profile: { living: 'family' } })[0])).toBeUndefined();
+  });
+});

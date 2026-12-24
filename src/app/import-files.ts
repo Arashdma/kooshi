@@ -1,0 +1,84 @@
+import type { AppState } from '../domain/types';
+import { emptyState, parseState } from '../domain/state';
+import { onlyNew, type Statement } from '../domain/statement';
+import { formatNumber } from '../domain/text';
+import { FileError, readStatement } from '../platform/read-file';
+
+export interface Notice {
+  tone: 'good' | 'warning' | 'error';
+  title: string;
+  detail: string;
+}
+
+/** Reads statements and backups in order and returns the new state with one notice per file. */
+export async function importFiles(
+  files: File[],
+  initial: AppState,
+): Promise<{ state: AppState; notices: Notice[] }> {
+  let state = initial;
+  const notices: Notice[] = [];
+  for (const file of files) {
+    try {
+      if (/\.json$/i.test(file.name)) {
+        state = await readBackup(file);
+        notices.push({
+          tone: 'good',
+          title: 'نسخه‌ی پشتیبان برگشت',
+          detail: `${formatNumber(state.transactions.length)} تراکنش`,
+        });
+      } else {
+        const statement = await readStatement(file);
+        const base = state.demo
+          ? { ...emptyState(), profile: state.profile, persona: state.persona }
+          : state;
+        const added = onlyNew(base.transactions, statement.transactions);
+        state = addStatement(base, statement, added);
+        notices.push(describe(statement, added.length));
+      }
+    } catch (error) {
+      const detail = error instanceof FileError ? error.message : 'این فایل رو نتونستم بخونم.';
+      notices.push({ tone: 'error', title: file.name, detail });
+    }
+  }
+  return { state, notices };
+}
+
+async function readBackup(file: File): Promise<AppState> {
+  try {
+    return parseState(JSON.parse(await file.text()));
+  } catch {
+    throw new FileError('این فایل نسخه‌ی پشتیبان KOOSH نیست.');
+  }
+}
+
+function addStatement(
+  state: AppState,
+  statement: Statement,
+  added: Statement['transactions'],
+): AppState {
+  const { account, ownerName } = statement;
+  return {
+    ...state,
+    onboarded: true,
+    transactions: [...state.transactions, ...added],
+    ownAccounts:
+      account && !state.ownAccounts.includes(account)
+        ? [...state.ownAccounts, account]
+        : state.ownAccounts,
+    ownerName: state.ownerName || ownerName,
+  };
+}
+
+function describe({ bank, transactions, totals, skippedRows }: Statement, added: number): Notice {
+  const repeated = transactions.length - added;
+  const totalsText = {
+    match: 'جمعش با بانک می‌خونه.',
+    mismatch: 'جمعش با بانک نمی‌خونه؛ شاید سطری جا افتاده.',
+    'not-printed': 'بانک جمع رو ننوشته بود.',
+  }[totals];
+  return {
+    tone: totals === 'mismatch' || skippedRows ? 'warning' : 'good',
+    title: `${bank}: ${formatNumber(added)} تراکنش جدید${repeated ? `، ${formatNumber(repeated)} تکراری` : ''}`,
+    detail: totalsText + (skippedRows ? ` ${formatNumber(skippedRows)} سطر خونده نشد.` : ''),
+  };
+}
