@@ -17,7 +17,7 @@ const EYE = { y: 64, left: 88, right: 212, radius: 57 };
 const FACES: Record<Mood, Face> = {
   // At rest there is no mouth at all: just two eyes looking for the money.
   idle: {
-    mouthY: 146,
+    mouthY: 150,
     mouthWidth: 0,
     mouthUpper: 0,
     mouthLower: 0,
@@ -26,7 +26,7 @@ const FACES: Record<Mood, Face> = {
     pupil: 26,
   },
   open: {
-    mouthY: 180,
+    mouthY: 188,
     mouthWidth: 84,
     mouthUpper: 48,
     mouthLower: 52,
@@ -35,7 +35,7 @@ const FACES: Record<Mood, Face> = {
     pupil: 23,
   },
   chew: {
-    mouthY: 140,
+    mouthY: 148,
     mouthWidth: 36,
     mouthUpper: 9,
     mouthLower: 11,
@@ -44,7 +44,7 @@ const FACES: Record<Mood, Face> = {
     pupil: 26,
   },
   wow: {
-    mouthY: 156,
+    mouthY: 158,
     mouthWidth: 19,
     mouthUpper: 20,
     mouthLower: 22,
@@ -53,7 +53,7 @@ const FACES: Record<Mood, Face> = {
     pupil: 18,
   },
   happy: {
-    mouthY: 122,
+    mouthY: 142,
     mouthWidth: 60,
     mouthUpper: -6,
     mouthLower: 42,
@@ -92,7 +92,7 @@ interface Props {
   mouthRef?: Ref<SVGPathElement>;
 }
 
-/** The mascot: two eyes in the dark, and a mouth when there is something to eat. */
+/** The mascot: two eyes behind round glasses, and a mouth when there is something to eat. */
 export function Kooshi({ mood = 'idle', height, eyesOnly, mouthRef }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const moodRef = useRef(mood);
@@ -109,7 +109,7 @@ export function Kooshi({ mood = 'idle', height, eyesOnly, mouthRef }: Props) {
   return (
     <svg
       ref={svg}
-      viewBox={eyesOnly ? '28 4 244 120' : '20 0 260 240'}
+      viewBox={eyesOnly ? '-4 -2 308 132' : '-4 -2 308 244'}
       role="img"
       aria-label="کوشی"
       style={{ height, width: 'auto', overflow: 'visible' }}
@@ -128,11 +128,21 @@ export function Kooshi({ mood = 'idle', height, eyesOnly, mouthRef }: Props) {
             </g>
           </g>
         ))}
+        <Glasses />
         {!eyesOnly && <path ref={mouthRef} data-part="mouth" d={mouthPath(face)} fill="#fff" />}
       </g>
     </svg>
   );
 }
+
+/** Fixed to the face, so they bounce with it while the eyes move behind them. */
+const Glasses = () => (
+  <g fill="none" stroke="var(--amber)" strokeWidth="9" strokeLinecap="round">
+    <circle cx={EYE.left} cy={EYE.y} r="60" />
+    <circle cx={EYE.right} cy={EYE.y} r="60" />
+    <path d="M28 54L4 45M272 54L296 45" />
+  </g>
+);
 
 /** Springs for the face, written straight to the SVG on every frame. */
 function animate(
