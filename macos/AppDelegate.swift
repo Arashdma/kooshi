@@ -11,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store: StateStore
     private(set) var window: NSWindow!
     private(set) var webView: WKWebView!
+    /// Backups opened from Finder before the page was ready.
+    private var pendingBackups: [URL] = []
+
+    /// A backup file. Its type is declared in Info.plist; without that, it is known by extension only.
+    private static let backupType = UTType(filenameExtension: "kooshi", conformingTo: .json)!
 
     init(store: StateStore) {
         self.store = store
@@ -32,6 +37,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    // MARK: - Backups opened from Finder
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        pendingBackups += urls.filter { $0.pathExtension.lowercased() == "kooshi" }
+        openPendingBackups()
+    }
+
+    private func openPendingBackups() {
+        guard let webView, !webView.isLoading, webView.url != nil else { return }
+        let urls = pendingBackups
+        pendingBackups = []
+        window.makeKeyAndOrderFront(nil)
+        for url in urls {
+            guard let data = try? Data(contentsOf: url), data.count <= Self.maximumMessageSize,
+                let content = String(data: data, encoding: .utf8)
+            else {
+                showAlert("این فایل باز نشد", url.lastPathComponent)
+                continue
+            }
+            // The page sets the function once it has started.
+            let script = """
+                for (let i = 0; i < 100 && !window.openKooshiFile; i++) await new Promise((r) => setTimeout(r, 50))
+                window.openKooshiFile(name, content)
+                """
+            webView.callAsyncJavaScript(
+                script, arguments: ["name": url.lastPathComponent, "content": content],
+                in: nil, in: .page)
+        }
+    }
 
     // MARK: - Page
 
@@ -85,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func export(_ data: Data, name: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
-        panel.allowedContentTypes = [.json]
+        panel.allowedContentTypes = [Self.backupType]
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             do { try data.write(to: url, options: .atomic) } catch {
@@ -154,7 +189,7 @@ extension AppDelegate: WKScriptMessageHandler {
         case "save":
             do { try store.save(data) } catch { showAlert("داده ذخیره نشد", error.localizedDescription) }
         case "export":
-            export(data, name: body["name"] as? String ?? "kooshi-backup.json")
+            export(data, name: body["name"] as? String ?? "backup.kooshi")
         default: break
         }
     }
@@ -171,6 +206,8 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
         return .cancel
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { openPendingBackups() }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { loadPage() }
 
     func webView(
@@ -179,7 +216,9 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
     ) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [.pdf, .commaSeparatedText, .tabSeparatedText, .plainText, .json]
+        panel.allowedContentTypes = [
+            .pdf, .commaSeparatedText, .tabSeparatedText, .plainText, .json, Self.backupType,
+        ]
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 }

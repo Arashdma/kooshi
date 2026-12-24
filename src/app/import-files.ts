@@ -10,6 +10,9 @@ export interface Notice {
   detail: string;
 }
 
+/** A backup is JSON inside. Older ones were also named that way. */
+export const isBackup = (file: File) => /\.(kooshi|json)$/i.test(file.name);
+
 /** Reads statements and backups in order and returns the new state with one notice per file. */
 export async function importFiles(
   files: File[],
@@ -19,7 +22,7 @@ export async function importFiles(
   const notices: Notice[] = [];
   for (const file of files) {
     try {
-      if (/\.json$/i.test(file.name)) {
+      if (isBackup(file)) {
         state = await readBackup(file);
         notices.push({
           tone: 'good',

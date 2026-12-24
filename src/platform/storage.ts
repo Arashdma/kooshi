@@ -7,6 +7,8 @@ interface NativeBridge {
 }
 declare global {
   interface Window {
+    /** Set by the page. The Mac app calls it when a backup is opened from Finder. */
+    openKooshiFile?: (name: string, content: string) => void;
     webkit?: { messageHandlers?: { koosh?: NativeBridge } };
     /** Saved state, injected by the Mac app before the page loads. */
     __KOOSH__?: unknown;
@@ -35,7 +37,7 @@ export function saveState(state: AppState): void {
 }
 
 export function exportBackup(state: AppState): void {
-  const name = `kooshi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `kooshi-backup-${new Date().toISOString().slice(0, 10)}.kooshi`;
   const data = JSON.stringify(state, null, 1);
   if (bridge) return bridge.postMessage({ type: 'export', name, data });
   const link = document.createElement('a');

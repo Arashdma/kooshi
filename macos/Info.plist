@@ -15,5 +15,26 @@
 	<key>LSMinimumSystemVersion</key><string>14.4</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.finance</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>io.github.arashdma.koosh.backup</string>
+			<key>UTTypeDescription</key><string>Kooshi backup</string>
+			<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+			<key>UTTypeIconFile</key><string>document</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>kooshi</string></array></dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Kooshi backup</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>CFBundleTypeIconFile</key><string>document</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>io.github.arashdma.koosh.backup</string></array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
@@ -15,7 +15,7 @@ import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { exportBackup } from '../platform/storage';
 import { FileDrop } from './FileDrop';
-import { importFiles, type Notice } from './import-files';
+import { importFiles, isBackup, type Notice } from './import-files';
 import { MonthPicker } from './MonthPicker';
 import { Notices } from './Notices';
 import { Sidebar, type View } from './Sidebar';
@@ -62,7 +62,7 @@ export function App() {
   };
   /** A backup replaces everything, so ask first when there is something to lose. */
   const addFiles = (files: File[]) => {
-    const hasBackup = files.some((f) => /\.json$/i.test(f.name));
+    const hasBackup = files.some(isBackup);
     if (hasBackup && state.transactions.length && !state.demo) setRestoring(files);
     else void readFiles(files);
   };
@@ -75,13 +75,44 @@ export function App() {
     setNotices(result.notices);
     setIsReading(false);
   };
+  const openBackup = useEffectEvent((name: string, content: string) =>
+    addFiles([new File([content], name)]),
+  );
+  useEffect(() => {
+    window.openKooshiFile = (name, content) => openBackup(name, content);
+    return () => {
+      delete window.openKooshiFile;
+    };
+  }, []);
   const files = (
     <>
       <FileDrop onFiles={addFiles} />
+      {restoring && (
+        <Dialog
+          title="این نسخه جای داده‌ی الانت بیاد؟"
+          description={`${formatNumber(state.transactions.length)} تراکنش الانت عوض می‌شه.`}
+          onClose={() => setRestoring(null)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setRestoring(null);
+                  void readFiles(restoring);
+                }}
+              >
+                برگردون
+              </Button>
+              <Button variant="outline" onClick={() => setRestoring(null)}>
+                نه
+              </Button>
+            </>
+          }
+        />
+      )}
       <input
         ref={fileInput}
         type="file"
-        accept=".pdf,.csv,.tsv,.txt,.json"
+        accept=".pdf,.csv,.tsv,.txt,.kooshi,.json"
         multiple
         hidden
         onChange={(event) => {
@@ -203,28 +234,6 @@ export function App() {
           )}
         </div>
       </main>
-      {restoring && (
-        <Dialog
-          title="این نسخه جای داده‌ی الانت بیاد؟"
-          description={`${formatNumber(state.transactions.length)} تراکنش الانت عوض می‌شه.`}
-          onClose={() => setRestoring(null)}
-          footer={
-            <>
-              <Button
-                onClick={() => {
-                  setRestoring(null);
-                  void readFiles(restoring);
-                }}
-              >
-                برگردون
-              </Button>
-              <Button variant="outline" onClick={() => setRestoring(null)}>
-                نه
-              </Button>
-            </>
-          }
-        />
-      )}
       {isClearing && (
         <Dialog
           title="تراکنش‌ها پاک بشن؟"

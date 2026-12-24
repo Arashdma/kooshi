@@ -1,7 +1,17 @@
 import type { ReactNode } from 'react';
-import { DatabaseBackup, MessageCircleQuestionMark, Trash2, type LucideIcon } from 'lucide-react';
-import { Button } from '../../components/Button';
+import {
+  DatabaseBackup,
+  Mail,
+  MessageCircleQuestionMark,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
+import { Button, buttonClass } from '../../components/Button';
 import { Credits } from './Credits';
+import { LINKS } from './links';
+
+/** Shown too, for people without a mail app. */
+const EMAIL = LINKS.email.replace(/^mailto:|\?.*$/g, '');
 
 interface Props {
   onBackup: () => void;
@@ -35,6 +45,19 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
             ذخیره کن
           </Button>
         </Setting>
+        <Setting
+          icon={Mail}
+          title="تماس با ما"
+          detail={
+            <>
+              ایرادی دیدی یا ایده‌ای داری؟ <bdi className="selectable">{EMAIL}</bdi>
+            </>
+          }
+        >
+          <a href={LINKS.email} className={buttonClass('outline')}>
+            ایمیل بزن
+          </a>
+        </Setting>
         <Setting icon={Trash2} title="از اول" detail="تراکنش‌ها رو پاک کن، یا کلاً همه‌چی رو.">
           <Button variant="outline" className="text-danger" onClick={onClear}>
             پاک کن…
@@ -49,7 +72,7 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
 interface SettingProps {
   icon: LucideIcon;
   title: string;
-  detail: string;
+  detail: ReactNode;
   children: ReactNode;
 }
 function Setting({ icon: Icon, title, detail, children }: SettingProps) {

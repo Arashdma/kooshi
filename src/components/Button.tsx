@@ -10,16 +10,16 @@ const VARIANTS = {
 };
 const SIZES = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4', lg: 'h-12 px-7 text-base' };
 
+/** For links that should look like a button. */
+export const buttonClass = (variant: keyof typeof VARIANTS, size: keyof typeof SIZES = 'md') =>
+  `inline-flex shrink-0 items-center justify-center gap-2 rounded-xl whitespace-nowrap transition active:scale-[.98] [&_svg]:size-[18px] ${VARIANTS[variant]} ${SIZES[size]}`;
+
 interface Props extends ComponentProps<'button'> {
   variant?: keyof typeof VARIANTS;
   size?: keyof typeof SIZES;
 }
 export function Button({ variant = 'primary', size = 'md', className = '', ...props }: Props) {
   return (
-    <button
-      type="button"
-      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl whitespace-nowrap transition active:scale-[.98] [&_svg]:size-[18px] ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
-      {...props}
-    />
+    <button type="button" className={`${buttonClass(variant, size)} ${className}`} {...props} />
   );
 }

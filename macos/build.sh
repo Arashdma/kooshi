@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 
 version=$(node -p "require('./package.json').version")
 contents=build/Kooshi.app/Contents
-rm -rf build/Kooshi.app build/icon.iconset
-mkdir -p "$contents/MacOS" "$contents/Resources" build/icon.iconset
+rm -rf build/Kooshi.app build/icon.iconset build/document.iconset
+mkdir -p "$contents/MacOS" "$contents/Resources"
 
 cp dist/index.html "$contents/Resources/"
 for package in react react-dom scheduler motion framer-motion motion-dom motion-utils lucide-react pdfjs-dist @fontsource-variable/estedad; do
@@ -28,11 +28,15 @@ for arch in arm64 x86_64; do
   swiftc -O -target "$arch-apple-macos$minimum" macos/{main,AppDelegate,ExternalLink,OfflineWebView,StateStore}.swift -o "build/Kooshi-$arch"
 done
 lipo -create build/Kooshi-arm64 build/Kooshi-x86_64 -output "$contents/MacOS/Kooshi"
-for size in 16 32 128 256 512; do
-  sips -z $size $size macos/icon.png --out "build/icon.iconset/icon_${size}x${size}.png" >/dev/null
-  sips -z $((size * 2)) $((size * 2)) macos/icon.png --out "build/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+# The app's icon, and the icon of its backup files.
+for icon in icon document; do
+  mkdir -p "build/$icon.iconset"
+  for size in 16 32 128 256 512; do
+    sips -z $size $size "macos/$icon.png" --out "build/$icon.iconset/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "macos/$icon.png" --out "build/$icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "build/$icon.iconset" -o "$contents/Resources/$icon.icns"
 done
-iconutil -c icns build/icon.iconset -o "$contents/Resources/icon.icns"
 
 # Signed for this Mac only. Sharing a ready-made app needs an Apple Developer ID.
 codesign --force --options runtime --sign - build/Kooshi.app
