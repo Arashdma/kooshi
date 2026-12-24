@@ -10,7 +10,7 @@ enum PageCommand: String, CaseIterable {
     var worksWithoutData: Bool { self == .addStatement || self == .restore }
 }
 
-/// The menu bar. macOS adds "Enter Full Screen" to View by itself. Items carry a page command or a link, and the app delegate carries them out.
+/// The menu bar. Items carry a page command or a link, and the app delegate carries them out.
 @MainActor
 enum MainMenu {
     static func make(target: AppDelegate) -> NSMenu {
@@ -100,6 +100,8 @@ enum MainMenu {
                 .separator(),
                 page("Previous Month", .previousMonth, "["),
                 page("Next Month", .nextMonth, "]"),
+                .separator(),
+                item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
             ]),
             window, help,
         ].forEach(bar.addItem)
