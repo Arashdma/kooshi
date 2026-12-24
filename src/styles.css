@@ -65,12 +65,12 @@
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
-  .mac-app {
+  .app {
     cursor: default;
     -webkit-user-select: none;
     user-select: none;
   }
-  .mac-app :is(input, .selectable) {
+  .app :is(input, .selectable) {
     -webkit-user-select: text;
     user-select: text;
   }

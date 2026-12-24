@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Button, buttonClass } from '../../components/Button';
+import { DEVICE } from '../../platform/storage';
 import { Credits } from './Credits';
 import { LINKS } from './links';
 
@@ -33,7 +34,7 @@ export function SettingsPage({ onBackup, onRestore, onAskAgain, onClear }: Props
         <Setting
           icon={DatabaseBackup}
           title="نسخه‌ی پشتیبان"
-          detail="همه‌چی توی یه فایل، برای روز مبادا یا مک جدید."
+          detail={`همه‌چی توی یه فایل، برای روز مبادا یا ${DEVICE} جدید.`}
         >
           <Button variant="outline" onClick={onRestore}>
             برگردون

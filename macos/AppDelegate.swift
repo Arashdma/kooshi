@@ -199,6 +199,11 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate {
     func webView(
         _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
+        // A reload would bring back the state from when the page was first opened.
+        if action.navigationType == .reload {
+            loadPage()
+            return .cancel
+        }
         if OfflineWebView.isLocal(action.request.url) { return .allow }
         if action.navigationType == .linkActivated { ExternalLink.open(action.request.url) }
         return .cancel

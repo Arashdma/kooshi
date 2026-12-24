@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } fro
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kooshi, type Mood } from '../../components/Kooshi';
 import type { Profile } from '../../domain/types';
+import { DEVICE } from '../../platform/storage';
 import { centerOf, Crumbs, FlyingAnswer, type Point } from './effects';
 import { profileFor, QUESTIONS, type Answer } from './questions';
 
@@ -198,7 +199,7 @@ export function Onboarding({
                     فعلاً با نمونه
                   </QuietButton>
                 )}
-                <p className="text-center text-sm text-muted">از همین مک بیرون نمی‌ره.</p>
+                <p className="text-center text-sm text-muted">از همین {DEVICE} بیرون نمی‌ره.</p>
               </>
             )}
           </motion.div>

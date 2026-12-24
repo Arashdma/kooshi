@@ -5,3 +5,7 @@ build/
 
 # Checks against real statements stay on your own machine.
 tests/local/
+
+# .NET
+bin/
+obj/

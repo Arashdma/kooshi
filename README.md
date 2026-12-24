@@ -14,7 +14,7 @@
 
 ---
 
-Kooshi is an offline macOS app that reads Persian bank statements and reports where the money went. It is a React page inside a small Swift shell that blocks all network access.
+Kooshi is an offline app for macOS and Windows that reads Persian bank statements and reports where the money went. It is a React page inside a small native shell, in Swift on the Mac and C# on Windows, that blocks all network access.
 
 [![Latest release](https://img.shields.io/github/v/release/Arashdma/kooshi?color=ffb92e&label=release)](https://github.com/Arashdma/kooshi/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-ffb92e)](LICENSE)
@@ -31,16 +31,19 @@ npm run mac
 open build/Kooshi.app
 ```
 
+On Windows, `npm run windows` in Git Bash builds the installer. It needs Node.js, the .NET SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The app runs on Windows 10 (1903) or later and uses the .NET Framework and WebView2 that come with it.
+
 | Command                | What it does                                          |
 | ---------------------- | ----------------------------------------------------- |
 | `npm run dev`          | Runs the page in a browser                            |
 | `npm test`             | Unit tests, with made-up statements only              |
 | `npm run test:offline` | Proves the Mac app's web view cannot use a network    |
 | `npm run mac`          | Builds `build/Kooshi.app` for Apple silicon and Intel |
+| `npm run windows`      | Builds `build/Kooshi-Setup.exe`, on Windows           |
 | `npm run site`         | Rebuilds the live demo in `site/demo`                 |
 | `npm run format`       | Formats everything with Prettier                      |
 
-**Stack:** TypeScript, React 19, Tailwind CSS 4, Motion, PDF.js, Vite, Vitest, and Swift with AppKit and WebKit.
+**Stack:** TypeScript, React 19, Tailwind CSS 4, Motion, PDF.js, Vite, Vitest, Swift with AppKit and WebKit, and C# with Windows Forms and WebView2.
 
 ## How it works
 
@@ -70,17 +73,22 @@ src/features/   One folder per screen.
 src/components/ Shared UI, and Kooshi.
 src/site/       What the live demo on the landing page swaps out: storage and file reading.
 macos/          The Mac shell, in Swift.
+windows/        The Windows shell, in C#, its installer, and tests that use the real app.
 site/           The landing page: plain HTML, CSS and one script. Only `demo/` is built.
 tests/          Unit tests for the domain.
 ```
 
-### The Mac shell
+### The shells
 
-The build inlines the whole page into one HTML file. The shell loads it in a `WKWebView` and passes messages for saving, exporting and the menu bar. Data is one JSON file in `~/Library/Application Support/Koosh`, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON.
+The build inlines the whole page into one HTML file. The Mac shell loads it in a `WKWebView`, the Windows shell in a WebView2, and both pass the same messages for saving and exporting. The Mac has a menu bar; on Windows the page listens for the same shortcuts with Ctrl.
+
+Data is one JSON file, in `~/Library/Application Support/Koosh` or `%LOCALAPPDATA%\Kooshi`, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between the two.
+
+Every push builds the Windows app on GitHub, installs it, and runs `windows/tests/app.mjs`: it reads made-up statements, saves, restores, closes and kills the app, and tries to reach the internet from it.
 
 ### Staying offline
 
-A WebKit rule list blocks every network request, the page's Content Security Policy forbids them again, and the Swift code has no networking. [SECURITY.md](docs/SECURITY.md) has the details and how to check them.
+The shell blocks every network request of the web view, the page's Content Security Policy forbids them again, and the native code has no networking. [SECURITY.md](docs/SECURITY.md) has the details and how to check them.
 
 ## Adding a bank
 
@@ -91,6 +99,10 @@ Columns are found by their headings, so many statements already work. Tested wit
 3. Add a test with invented data in `tests/`.
 
 Never commit or attach a real statement.
+
+## Thanks
+
+To [Mohammad Sanavi (محمد ثانوی)](https://www.linkedin.com/in/mohammad-sanavi-8a2083298/), whose financial advice helped bring Kooshi to where it is today.
 
 ## License
 

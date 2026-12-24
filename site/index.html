@@ -6,13 +6,13 @@
     <title>کوشی | پولم کوش؟</title>
     <meta
       name="description"
-      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. رایگان، متن‌باز و کاملاً آفلاین، برای مک."
+      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. رایگان، متن‌باز و کاملاً آفلاین، برای مک و ویندوز."
     />
     <meta name="theme-color" content="#0f0f0e" />
     <meta property="og:title" content="کوشی | پولم کوش؟" />
     <meta
       property="og:description"
-      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. آفلاین و رایگان، برای مک."
+      content="صورت‌حساب بانکت رو بده، کوشی می‌گه پولت کجا رفته. آفلاین و رایگان، برای مک و ویندوز."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://kooshi.pages.dev/" />
@@ -53,12 +53,30 @@
         <div class="kooshi" id="hero-face" data-mood="happy"></div>
         <p class="lead">صورت‌حساب بانکت رو بده به کوشی، بشین نگاه کن پولت کجا رفته.</p>
         <a
-          class="button"
-          data-feed
+          class="button for-mac"
+          data-feed="Kooshi.zip"
           href="https://github.com/Arashdma/kooshi/releases/latest/download/Kooshi.zip"
+          ><svg class="os" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+            /></svg
           >دانلود برای مک</a
         >
+        <a
+          class="button for-windows"
+          data-feed="Kooshi-Setup.exe"
+          href="https://github.com/Arashdma/kooshi/releases/latest/download/Kooshi-Setup.exe"
+          ><svg class="os" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"
+            /></svg
+          >دانلود برای ویندوز</a
+        >
         <p class="small">رایگان، متن‌باز، کاملاً آفلاین</p>
+        <p class="small other" hidden>
+          <button type="button" class="for-mac" data-choose="windows">ویندوز داری؟</button>
+          <button type="button" class="for-windows" data-choose="mac">مک داری؟</button>
+        </p>
       </section>
 
       <figure class="film reveal" id="film">
@@ -94,7 +112,23 @@
 
       <section class="cards" id="install">
         <h2>نصبش کن</h2>
-        <ol>
+        <div class="systems" hidden>
+          <button type="button" data-choose="mac">
+            <svg class="os" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+              /></svg
+            >مک
+          </button>
+          <button type="button" data-choose="windows">
+            <svg class="os" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"
+              /></svg
+            >ویندوز
+          </button>
+        </div>
+        <ol class="for-mac">
           <li>
             <div class="pic">
               <svg viewBox="0 0 96 96" width="96" aria-hidden="true">
@@ -134,6 +168,47 @@
             <div class="pic"><div class="kooshi" data-eyes></div></div>
             <h3>تموم شد</h3>
             <p>از این به بعد مثل بقیه‌ی برنامه‌ها باز می‌شه.</p>
+          </li>
+        </ol>
+        <ol class="for-windows">
+          <li>
+            <div class="pic">
+              <svg viewBox="0 0 96 96" width="96" aria-hidden="true">
+                <path d="M14 60v12a10 10 0 0 0 10 10h48a10 10 0 0 0 10-10V60" />
+                <path class="hot" d="M48 14v44M30 41l18 18 18-18" />
+              </svg>
+            </div>
+            <h3>دانلودش کن</h3>
+            <p>
+              <a href="https://github.com/Arashdma/kooshi/releases/latest/download/Kooshi-Setup.exe"
+                ><bdi>Kooshi-Setup.exe</bdi></a
+              >
+              رو بگیر و روش دوبار کلیک کن.
+            </p>
+          </li>
+          <li>
+            <div class="pic">
+              <span class="allow" dir="ltr" aria-hidden="true">Run anyway</span>
+            </div>
+            <h3>یه بار اجازه بده</h3>
+            <p>
+              ویندوز هشدار می‌ده، چون کوشی امضای دیجیتال نداره. <bdi>More info</bdi> رو بزن، بعد
+              <bdi>Run anyway</bdi>.
+            </p>
+          </li>
+          <li>
+            <div class="pic">
+              <div class="apps">
+                <i class="ours"><span class="kooshi" data-eyes></span></i><i></i><i></i><i></i>
+              </div>
+            </div>
+            <h3>نصبش کن</h3>
+            <p>«بعدی» رو بزن. چند ثانیه‌ست و رمز مدیر هم نمی‌خواد.</p>
+          </li>
+          <li>
+            <div class="pic"><div class="kooshi" data-eyes></div></div>
+            <h3>تموم شد</h3>
+            <p>از این به بعد توی منوی استارته.</p>
           </li>
         </ol>
       </section>
@@ -200,74 +275,88 @@
       <section class="banks" id="banks">
         <h2>کدوم بانک‌ها رو می‌خونه؟</h2>
         <p>
-          این بانک‌ها رو پشتیبانی می‌کنیم و با صورت‌حساب واقعی امتحانشون کردیم. بانک‌های جدید هم
-          کم‌کم اضافه می‌شن.
+          این بانک‌ها رو پشتیبانی می‌کنیم. فایل CSV و اکسل بقیه‌ی بانک‌ها رو هم کلی می‌خونیم، و
+          بانک‌های جدید کم‌کم اضافه می‌شن.
         </p>
         <ul>
           <li>
-            <img
-              class="shaded"
-              src="img/banks/saman.svg"
-              width="48"
-              height="48"
-              alt=""
-              loading="lazy"
-            /><b>سامان</b><small>PDF</small>
+            <span
+              ><img
+                class="shaded"
+                src="img/banks/saman.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /><img
+                src="img/banks/saman.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>سامان</b><small>PDF</small>
           </li>
           <li>
-            <img src="img/banks/blubank.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >بلو</b
-            ><small>PDF</small>
+            <span
+              ><img src="img/banks/blubank.svg" width="48" height="48" alt="" loading="lazy" /><img
+                src="img/banks/blubank.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>بلو</b><small>PDF</small>
           </li>
           <li>
-            <img
-              class="shaded"
-              src="img/banks/melli.svg"
-              width="48"
-              height="48"
-              alt=""
-              loading="lazy"
-            /><b>ملی</b><small>PDF، اکسل</small>
+            <span
+              ><img
+                class="shaded"
+                src="img/banks/melli.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /><img
+                src="img/banks/melli.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>ملی</b><small>PDF، اکسل</small>
           </li>
           <li>
-            <img src="img/banks/bankino.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >بانکینو</b
-            ><small>PDF، اکسل</small>
+            <span
+              ><img src="img/banks/bankino.svg" width="48" height="48" alt="" loading="lazy" /><img
+                src="img/banks/bankino.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>بانکینو</b><small>PDF، اکسل</small>
           </li>
           <li>
-            <img src="img/banks/khavar-mianeh.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >خاورمیانه</b
-            ><small>PDF، اکسل</small>
+            <span
+              ><img
+                src="img/banks/khavar-mianeh.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /><img
+                src="img/banks/khavar-mianeh.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>خاورمیانه</b><small>PDF، اکسل</small>
           </li>
           <li>
-            <img src="img/banks/pasargad.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >پاسارگاد</b
-            ><small>CSV</small>
+            <span
+              ><img src="img/banks/pasargad.svg" width="48" height="48" alt="" loading="lazy" /><img
+                src="img/banks/pasargad.svg"
+                width="48"
+                height="48"
+                alt=""
+                loading="lazy" /></span
+            ><b>پاسارگاد</b><small>CSV</small>
           </li>
         </ul>
-        <p>
-          این‌ها هنوز فقط با نمونه‌ی ساختگی. حسابش رو داری؟ امتحان کن و
-          <a href="https://t.me/arashdma">بگو خوند یا نه</a>.
-        </p>
-        <ul class="soon">
-          <li>
-            <img src="img/banks/mellat.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >ملت</b
-            >
-          </li>
-          <li>
-            <img src="img/banks/saderat.svg" width="48" height="48" alt="" loading="lazy" /><b
-              >صادرات</b
-            >
-          </li>
-          <li>
-            <img src="img/banks/dey.svg" width="48" height="48" alt="" loading="lazy" /><b>دی</b>
-          </li>
-        </ul>
-        <p class="note">
-          بانک تو نیست؟ کوشی فایل‌های CSV و اکسل و PDF رو از روی اسم ستون‌ها می‌خونه، پس خیلی وقت‌ها
-          بانک‌های دیگه رو هم بلده. کوشی به هیچ بانکی وصل نیست و لوگوها مال خود بانک‌هان.
-        </p>
       </section>
 
       <section class="offline reveal">
@@ -284,7 +373,7 @@
             d="M12 20h.01M8.5 16.429a5 5 0 0 1 7 0M5 12.859a10 10 0 0 1 5.17-2.69M19 12.859a10 10 0 0 0-2.007-1.523M2 8.82a15 15 0 0 1 4.177-2.643M22 8.82a15 15 0 0 0-11.288-3.764M2 2l20 20"
           />
         </svg>
-        <h2>هیچی از مکت بیرون نمی‌ره.</h2>
+        <h2>هیچی از کامپیوترت بیرون نمی‌ره.</h2>
         <p>
           کوشی اصلاً راهی به اینترنت نداره. نه حساب کاربری، نه سرور، نه آمارگیری. وای‌فای رو خاموش کن
           و امتحان کن.
@@ -327,30 +416,33 @@
           </p>
         </details>
         <details>
-          <summary>مکم رو عوض کنم چی می‌شه؟</summary>
+          <summary>کامپیوترم رو عوض کنم چی می‌شه؟</summary>
           <p>
-            از تنظیمات یه نسخه‌ی پشتیبان با پسوند <bdi>.kooshi</bdi> ذخیره کن و روی مک جدید روش
-            دوبار کلیک کن. رمز نداره، پس برای کسی نفرستش.
+            از تنظیمات یه نسخه‌ی پشتیبان با پسوند <bdi>.kooshi</bdi> ذخیره کن و روی کامپیوتر جدید
+            روش دوبار کلیک کن. از مک به ویندوز و برعکس هم می‌شه. رمز نداره، پس برای کسی نفرستش.
           </p>
         </details>
         <details>
           <summary>نسخه‌ی جدید اومد، از کجا بفهمم؟</summary>
           <p>
             کوشی آفلاینه، پس خودش خبردار نمی‌شه. پایین تنظیمات «تازه‌ترش اومده؟» رو بزن. کوشی رو
-            ببند و نسخه‌ی تازه رو بنداز جای قبلی. داده‌هات سر جاشون می‌مونن.
+            ببند و نسخه‌ی تازه رو مثل بار اول نصب کن. داده‌هات سر جاشون می‌مونن.
           </p>
         </details>
         <details>
           <summary>چطور کامل پاکش کنم؟</summary>
           <p>
-            از تنظیمات «پاک کن» رو بزن و تیک اسم‌ها رو هم بذار، بعد برنامه رو بنداز توی سطل. اگه
+            از تنظیمات «پاک کن» رو بزن و تیک اسم‌ها رو هم بذار، بعد خود برنامه رو حذف کن. اگه
             می‌خوای هیچی نمونه، پوشه‌ی <bdi dir="ltr">~/Library/Application Support/Koosh</bdi> رو
-            هم پاک کن.
+            هم پاک کن؛ توی ویندوز <bdi dir="ltr">%LOCALAPPDATA%\Kooshi</bdi>.
           </p>
         </details>
         <details>
-          <summary>نسخه‌ی ویندوز یا موبایل داره؟</summary>
-          <p>فعلاً نه. مک با macOS 14.4 یا بالاتر لازمه، چه تراشه‌ی اپل، چه اینتل.</p>
+          <summary>روی چه سیستمی کار می‌کنه؟</summary>
+          <p>
+            مک با macOS 14.4 یا بالاتر، چه تراشه‌ی اپل، چه اینتل؛ و ویندوز ۱۰ یا ۱۱. نسخه‌ی ویندوز
+            تازه‌ست و هنوز آزمایشیه؛ ایرادی دیدی بهمون بگو. نسخه‌ی موبایل نداره.
+          </p>
         </details>
       </section>
 

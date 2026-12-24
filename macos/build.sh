@@ -9,12 +9,7 @@ rm -rf build/Kooshi.app build/icon.iconset build/document.iconset
 mkdir -p "$contents/MacOS" "$contents/Resources"
 
 cp dist/index.html "$contents/Resources/"
-for package in react react-dom scheduler motion framer-motion motion-dom motion-utils lucide-react pdfjs-dist @fontsource-variable/estedad; do
-  license=$(find "node_modules/$package" -maxdepth 1 -iname 'license*' | head -1)
-  [ -n "$license" ] || { echo "No license found for $package" >&2; exit 1; }
-  printf '\n===== %s =====\n\n' "$package"
-  cat "$license"
-done > "$contents/Resources/Third-party licenses.txt"
+bash macos/licenses.sh > "$contents/Resources/Third-party licenses.txt"
 sed "s/VERSION/$version/" macos/Info.plist > "$contents/Info.plist"
 for language in en:Kooshi fa:کوشی; do
   strings="$contents/Resources/${language%%:*}.lproj"

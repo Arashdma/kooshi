@@ -1,4 +1,4 @@
-/** Saves the state on this Mac. Inside the Mac app that is a file; in a browser it is localStorage. */
+/** Saves the state on this computer. Inside the apps that is a file; in a browser it is localStorage. */
 import type { MenuCommand } from '../app/menu-commands';
 import type { AppState } from '../domain/types';
 import { emptyState, parseState } from '../domain/state';
@@ -10,21 +10,26 @@ declare global {
   interface Window {
     /** Set by the page. The Mac app calls it when a menu item is chosen. */
     runKooshiCommand?: (command: MenuCommand) => void;
-    /** Set by the page. The Mac app calls it when a backup is opened from Finder. */
+    /** Set by the page. The apps call it when a backup is opened from Finder or Explorer. */
     openKooshiFile?: (name: string, content: string) => void;
     webkit?: { messageHandlers?: { koosh?: NativeBridge } };
-    /** Saved state, injected by the Mac app before the page loads. */
+    chrome?: { webview?: NativeBridge };
+    /** Saved state, injected by the apps before the page loads. */
     __KOOSH__?: unknown;
   }
 }
 
 const STORAGE_KEY = 'koosh';
-const bridge = window.webkit?.messageHandlers?.koosh;
-export const isMacApp = bridge !== undefined;
+const windowsBridge = window.chrome?.webview;
+const bridge = window.webkit?.messageHandlers?.koosh ?? windowsBridge;
+export const isApp = bridge !== undefined;
+export const isWindowsApp = windowsBridge !== undefined;
+/** What to call the machine in a sentence. */
+export const DEVICE = isWindowsApp ? 'کامپیوتر' : 'مک';
 
 export function loadState(): { state: AppState; damaged: boolean } {
   try {
-    const saved = isMacApp
+    const saved = isApp
       ? window.__KOOSH__
       : JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     return { state: saved ? parseState(saved) : emptyState(), damaged: false };

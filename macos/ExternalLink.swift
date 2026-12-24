@@ -12,6 +12,7 @@ enum ExternalLink {
         email, telegram, guide, releases,
         "https://vibefarsi.ir/",
         "https://farsifyui.ir/",
+        "https://www.linkedin.com/in/mohammad-sanavi-8a2083298/",
         "https://fonts.google.com/specimen/Estedad",
         "https://arashdma.github.io/Arashdma-Portfolio/",
     ]

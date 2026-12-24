@@ -13,12 +13,13 @@ const THANKS = [
       { name: 'فارسیفای', url: LINKS.farsify },
     ],
   },
+  { what: 'با مشاوره‌ی مالی', links: [{ name: 'محمد ثانوی', url: LINKS.sanavi }] },
   { what: 'با فونت', links: [{ name: 'استعداد', url: LINKS.estedad }] },
 ];
 const LOVE = 'var(--amber)';
 const HEARTS = [-64, -34, 0, 34, 64];
 
-/** The projects behind the app. Pressing the heart sends Kooshi some love. */
+/** The people and projects behind the app. Pressing the heart sends Kooshi some love. */
 export function Credits() {
   const [likes, setLikes] = useState(0);
   const [isLoved, setIsLoved] = useState(false);

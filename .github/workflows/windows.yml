@@ -1,0 +1,50 @@
+name: Windows
+on:
+  push:
+    branches: [main, 'windows-*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run windows
+      - name: Set Windows to Persian, with its own calendar
+        shell: pwsh
+        run: Set-Culture fa-IR
+      - name: Install Kooshi
+        shell: pwsh
+        run: |
+          Start-Process build\Kooshi-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktop','/LOG=build\install.log' -Wait
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Kooshi" -Recurse -File | Select-Object Length, FullName
+          Get-ItemProperty 'HKCU:\Software\Classes\Kooshi.Backup\shell\open\command'
+          if (!(Test-Path "$([Environment]::GetFolderPath('Programs'))\*Kooshi.lnk")) { throw 'No Start menu item' }
+      - name: Use it
+        run: node windows/tests/app.mjs "$LOCALAPPDATA/Programs/Kooshi/Kooshi.exe" build/shots
+      - name: See the installer, then uninstall
+        shell: pwsh
+        run: .\windows\tests\installer.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: |
+            build/shots
+            build/install.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kooshi-Setup
+          path: build/Kooshi-Setup.exe

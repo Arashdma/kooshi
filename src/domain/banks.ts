@@ -30,6 +30,10 @@ const BANKS: Record<string, string> = {
 };
 const NAMES = Object.values(BANKS).sort((a, b) => b.length - a.length);
 
+/** False for a statement that goes by its file name, because its bank is unknown. */
+export const isBankName = (name: string) =>
+  name === 'بلو' || name === 'بانکینو' || NAMES.includes(name);
+
 /** `top` is the text above the table and its headings. Empty when the bank is unknown. */
 export function bankName(account: string, top: string): string {
   // Blu accounts live in Saman's 0611828 range.

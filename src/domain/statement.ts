@@ -1,5 +1,5 @@
 /** Reads bank statements. Input is positioned text (PDF) or a table; output is a list of transactions. */
-import { bankName } from './banks';
+import { bankName, isBankName } from './banks';
 import { readDate, readTime } from './dates';
 import type { Table } from './spreadsheet';
 import type { Transaction } from './types';
@@ -608,10 +608,17 @@ function checkBalances(drafts: Draft[]): number {
  * Keeps only the transactions we have not seen, so overlapping statements can be imported safely.
  * Ids include the running balance. If the bank reorders rows within a minute the balance changes, so
  * we also compare how many identical rows (same minute, amount and document) each side has.
+ * Two banks can print the same row, so the second one gets an id of its own.
  */
 export function onlyNew(existing: Transaction[], incoming: Transaction[]): Transaction[] {
   const signature = (t: Transaction) => [t.bank, t.date, t.time, t.amount, t.documentNo].join('|');
-  const knownIds = new Set(existing.map((t) => t.id));
+  const isOtherBank = (a: Transaction, b: Transaction) =>
+    a.bank !== b.bank && isBankName(a.bank) && isBankName(b.bank);
+  const byId = new Map(existing.map((t) => [t.id, t]));
+  const withOwnId = (t: Transaction) => {
+    const twin = byId.get(t.id);
+    return twin && isOtherBank(twin, t) ? { ...t, id: `${t.id}|${t.bank}` } : t;
+  };
   const unmatched = new Map<string, number>();
   for (const t of existing) unmatched.set(signature(t), (unmatched.get(signature(t)) ?? 0) + 1);
   const use = (t: Transaction) => {
@@ -619,9 +626,9 @@ export function onlyNew(existing: Transaction[], incoming: Transaction[]): Trans
     if (left > 0) unmatched.set(signature(t), left - 1);
     return left > 0;
   };
-  const unique = [...new Map(incoming.map((t) => [t.id, t])).values()];
+  const unique = [...new Map(incoming.map(withOwnId).map((t) => [t.id, t])).values()];
   const candidates = unique.filter((t) => {
-    if (!knownIds.has(t.id)) return true;
+    if (!byId.has(t.id)) return true;
     use(t);
     return false;
   });

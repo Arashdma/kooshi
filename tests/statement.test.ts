@@ -83,6 +83,17 @@ describe('onlyNew', () => {
   test('recognises a row whose balance changed because the bank reordered it', () => {
     expect(onlyNew([a, b], [{ ...a, id: 'other balance' }, c])).toEqual([c]);
   });
+  test('keeps the same row of another bank, once', () => {
+    const melli = { ...a, bank: 'ملی' };
+    const mellat = { ...a, bank: 'ملت' };
+    const added = onlyNew([melli], [mellat]);
+    expect(added).toHaveLength(1);
+    expect(added[0].id).not.toBe(melli.id);
+    expect(onlyNew([melli, ...added], [mellat])).toEqual([]);
+    expect(onlyNew([melli, ...added], [melli])).toEqual([]);
+  });
+  test('knows a file of an unknown bank by any name', () =>
+    expect(onlyNew([{ ...a, bank: 'export.csv' }], [{ ...a, bank: 'export-2.csv' }])).toEqual([]));
   test('keeps two real purchases that look the same', () => {
     const twin = { ...a, id: 'twin' };
     expect(onlyNew([a], [a, twin])).toEqual([twin]);

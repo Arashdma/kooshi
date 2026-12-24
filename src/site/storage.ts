@@ -2,7 +2,9 @@
 import { demoState } from '../domain/demo';
 import type * as Real from '../platform/storage';
 
-export const isMacApp = false;
+export const isApp = false;
+export const isWindowsApp = false;
+export const DEVICE = 'مک';
 export const loadState: typeof Real.loadState = () => ({
   state: { ...demoState(), demo: false },
   damaged: false,

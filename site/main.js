@@ -3,6 +3,19 @@ document.documentElement.classList.add('js');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, calm ? ms / 2 : ms));
 
+/* One system at a time: the visitor's own, until they choose the other one. */
+const chooseSystem = (name) => {
+  document.documentElement.dataset.system = name;
+  document
+    .querySelectorAll('.systems button')
+    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.choose === name));
+};
+chooseSystem(/Windows/.test(navigator.userAgent) ? 'windows' : 'mac');
+document.querySelectorAll('.systems, .other').forEach((element) => (element.hidden = false));
+document
+  .querySelectorAll('[data-choose]')
+  .forEach((b) => b.addEventListener('click', () => chooseSystem(b.dataset.choose)));
+
 /* Sounds are made here, not loaded, and only ever answer a click. */
 
 let audio;
@@ -73,7 +86,7 @@ soundButton.addEventListener('click', () => {
   }
 });
 addEventListener('click', (event) => {
-  if (event.target.closest('summary, nav a, .contact a')) play('tap');
+  if (event.target.closest('summary, nav a, .contact a, [data-choose]')) play('tap');
 });
 
 /* The app in the frame has no sounds of its own; it says what happened. */
@@ -307,12 +320,14 @@ faces.forEach((kooshi, holder) => {
 /* The download button feeds Kooshi. The link itself works as usual. */
 
 const hero = faces.get(document.querySelector('#hero-face'));
-document.querySelector('[data-feed]').addEventListener('click', async (event) => {
-  await hero.eat(event.currentTarget, 'Kooshi.zip');
-  await wait(800);
-  hero.set('happy');
-  play('happy');
-});
+document.querySelectorAll('[data-feed]').forEach((button) =>
+  button.addEventListener('click', async () => {
+    await hero.eat(button, button.dataset.feed);
+    await wait(800);
+    hero.set('happy');
+    play('happy');
+  }),
+);
 
 /* A taste of the questions the app asks first. */
 

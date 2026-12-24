@@ -14,10 +14,10 @@ import { Onboarding } from '../features/onboarding/Onboarding';
 import { ReportPage } from '../features/report/ReportPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
-import { exportBackup, reportToMenu } from '../platform/storage';
+import { exportBackup, isWindowsApp, reportToMenu } from '../platform/storage';
 import { FileDrop } from './FileDrop';
 import { importFiles, isBackup, type Notice } from './import-files';
-import type { MenuCommand } from './menu-commands';
+import { commandFor, type MenuCommand } from './menu-commands';
 import { MonthPicker } from './MonthPicker';
 import { Notices } from './Notices';
 import { Sidebar, type View } from './Sidebar';
@@ -120,6 +120,17 @@ export function App() {
       delete window.openKooshiFile;
       delete window.runKooshiCommand;
     };
+  }, []);
+  useEffect(() => {
+    if (!isWindowsApp) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const command = commandFor(event);
+      if (!command) return;
+      event.preventDefault();
+      runCommand(command);
+    };
+    addEventListener('keydown', onKeyDown);
+    return () => removeEventListener('keydown', onKeyDown);
   }, []);
   useEffect(() => void reportToMenu(hasReport), [hasReport]);
   const files = (

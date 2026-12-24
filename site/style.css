@@ -198,6 +198,58 @@ p {
 .button:active {
   transform: scale(0.98);
 }
+.os {
+  flex: none;
+  width: 1.05em;
+  margin-inline-end: 0.55em;
+  fill: currentColor;
+}
+/* Without the script both systems are shown. */
+[data-system='mac'] .for-windows,
+[data-system='windows'] .for-mac {
+  display: none;
+}
+.other {
+  margin-top: 4px;
+}
+.other button {
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.other button:hover {
+  color: var(--ink);
+}
+.systems:not([hidden]) {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 5px;
+  border-radius: 17px;
+  background: var(--surface);
+}
+.systems button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.systems button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
 .button.plain {
   margin: 0;
   background: none;
@@ -628,27 +680,35 @@ p {
   border-radius: 24px;
   background: var(--surface);
 }
-/* One colour at rest. The real colours come on hover, on white, which some logos are drawn for. */
+/* Two pictures on top of each other: one colour at rest, and the real colours on white, which some
+   logos are drawn for. Only their opacity changes, so the hover is smooth. */
+.banks span {
+  display: grid;
+  margin-bottom: 14px;
+}
 .banks img {
+  grid-area: 1 / 1;
   width: 72px;
   height: 72px;
-  margin-bottom: 14px;
   padding: 12px;
   border-radius: 20px;
+  transition: opacity 0.35s ease;
+}
+.banks img:first-child {
   opacity: 0.8;
   filter: brightness(0) invert(1);
-  transition:
-    background 0.2s,
-    opacity 0.2s;
 }
-.banks .shaded {
+.banks img.shaded {
   filter: grayscale(1) brightness(1.5);
 }
+.banks img:last-child {
+  z-index: 1;
+  background: #fff;
+  opacity: 0;
+}
 @media (hover: hover) {
-  .banks li:hover img {
-    background: #fff;
+  .banks li:hover img:last-child {
     opacity: 1;
-    filter: none;
   }
 }
 .banks b {
@@ -657,15 +717,6 @@ p {
 .banks small {
   color: var(--muted);
   font-size: 14px;
-}
-.banks .soon li {
-  background: none;
-  border: 1px solid var(--line);
-}
-.banks .note {
-  max-width: 44em;
-  color: var(--muted);
-  font-size: 15px;
 }
 
 .offline {
