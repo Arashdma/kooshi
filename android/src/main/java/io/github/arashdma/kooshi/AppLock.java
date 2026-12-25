@@ -91,7 +91,8 @@ final class AppLock {
     boolean onChange(boolean isOwner) {
         isAsking = false;
         if (!isOwner) return false;
-        settings.edit().putBoolean(IS_ON, wanted).apply();
+        // Written before anything else can happen, or a lock that was just turned on could be lost.
+        if (!settings.edit().putBoolean(IS_ON, wanted).commit()) return false;
         isOpen = true;
         show();
         return true;

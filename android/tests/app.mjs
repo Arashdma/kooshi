@@ -413,6 +413,7 @@ const tests = {
     };
     const isInFront = () =>
       shell('dumpsys activity activities | grep -m1 ResumedActivity').includes(APP);
+    shell('locksettings clear --old 1234 >/dev/null 2>&1 || true');
     await go('تنظیمات');
     await click('روشنش کن');
     await tap('باشه');
@@ -425,9 +426,10 @@ const tests = {
     screen('8-lock-on');
     stop();
     shell(`am start -n ${APP}/.MainActivity`);
-    await wait(3500);
+    // The cover is there from the first moment; the question of the phone comes when it can.
+    await until('the phone asks before Kooshi opens', () => !isInFront(), 30);
+    await wait(1500);
     screen('8-lock-asks');
-    check('asks before it opens', isInFront(), false);
     shell('input keyevent BACK');
     await wait(2000);
     shell('input keyevent BACK');
