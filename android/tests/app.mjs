@@ -261,16 +261,25 @@ const tests = {
   async 'brings the number keyboard, and takes what it types'() {
     const NUMBER = 2;
     const value = () => ask(`document.querySelector('dialog input, [role=dialog] input').value`);
+    // The emulator thinks it has a keyboard of its own.
+    shell('settings put secure show_ime_with_hard_keyboard 1');
     await go(SCREENS.transactions);
     await click('خرج نقدی');
     await wait(1000);
     await tap(FIELD);
     await wait(2000);
-    const kind = shell('dumpsys input_method').match(/inputType=0x([0-9a-f]+)/)?.[1];
-    check('the kind of keyboard', parseInt(kind, 16) & 15, NUMBER);
+    screen('4-number-keyboard');
+    // Android lists fields of other apps too, from before.
+    const state = shell('dumpsys input_method');
+    const lines = state.split('\n').filter((l) => /inputType=|mInputShown|packageName=/.test(l));
+    const kinds = [...state.matchAll(/inputType=(?:0x)?([0-9a-f]+)/g)].map((m) =>
+      parseInt(m[1], 16),
+    );
+    if (!kinds.some((kind) => (kind & 15) === NUMBER))
+      throw new Error(`Not the number keyboard: ${lines.map((l) => l.trim()).join(' | ')}`);
     shell('input text 1500000');
     await until('Persian digits', async () => (await value()) === '۱٬۵۰۰٬۰۰۰');
-    screen('4-number-keyboard');
+    screen('4-number-typed');
     await click('بی‌خیال');
     await wait(1000);
     await go(SCREENS.settings);
