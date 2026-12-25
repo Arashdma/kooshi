@@ -1,9 +1,9 @@
 import {
   ChartPie,
   CircleQuestionMark,
-  FilePlus2,
   HandCoins,
   List,
+  Plus,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
@@ -65,7 +65,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
           onClick={onAddFile}
           className="mx-1.5 -mt-8 grid size-17 shrink-0 place-items-center rounded-full bg-amber text-canvas shadow-[0_10px_30px_-8px_#ffb92e80] ring-6 ring-canvas transition active:scale-95 md:hidden"
         >
-          <FilePlus2 className={`size-7 ${isReading ? 'animate-pulse' : ''}`} strokeWidth={2.2} />
+          <Plus className={`size-8 ${isReading ? 'animate-pulse' : ''}`} strokeWidth={2.6} />
         </button>
         {VIEWS.slice(2).map(tab)}
       </nav>
@@ -84,7 +84,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
         onClick={onAddFile}
         disabled={isReading}
       >
-        <FilePlus2 />
+        <Plus />
         {isReading ? 'دارم می‌خونم…' : 'صورت‌حساب جدید'}
       </Button>
     </aside>

@@ -179,6 +179,31 @@ const tests = {
       ),
     );
   },
+  async 'looks right with a month full of spending, also on a scaled screen'() {
+    await current.click('آره، کوش؟');
+    await current.click('رد کن');
+    await current.click('فعلاً با نمونه');
+    await until('the report', () => current.run(`!!document.querySelector('aside nav')`));
+    for (const scale of [1, 1.25, 1.5]) {
+      await current.send('Emulation.setDeviceMetricsOverride', {
+        width: 1280,
+        height: 860,
+        deviceScaleFactor: scale,
+        mobile: false,
+      });
+      await current.shot(`8-report-${scale * 100}`);
+      const [width, height] = await current.run(`(() => {
+        const { width, height } = document.querySelector('main circle[stroke-dasharray]').closest('svg').getBoundingClientRect();
+        return [width, height];
+      })()`);
+      check(`the donut is round at ${scale * 100}%`, Math.abs(width - height) < 1 && width > 200);
+    }
+    for (const label of ['از کجا اومد؟', 'این چی بود؟', 'تراکنش‌ها', 'پولم کجا رفت؟']) {
+      await current.click(label);
+      await current.shot(`8-${label.replace('؟', '')}`);
+    }
+    await current.send('Emulation.clearDeviceMetricsOverride');
+  },
   async 'reads Excel and PDF, and saves'() {
     await current.choose(
       'tests/fixtures/melli.xlsx',

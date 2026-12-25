@@ -57,7 +57,14 @@ export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Pro
           برای {formatMonth(month)} هنوز درآمدی نشناختم.
         </p>
       ) : (
-        <section className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="report-grid">
+          <Donut
+            slices={sources.map((s) => ({ ...s, id: s.name, label: s.name }))}
+            selected={null}
+            onSelect={(name) => name && onSearch(name)}
+            title="کل درآمد"
+            amount={income.total}
+          />
           <ul className="-mx-3">
             {sources.map((source) => (
               <BarRow
@@ -71,13 +78,6 @@ export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Pro
             ))}
           </ul>
           <div>
-            <Donut
-              slices={sources.map((s) => ({ ...s, id: s.name, label: s.name }))}
-              selected={null}
-              onSelect={(name) => name && onSearch(name)}
-              title="کل درآمد"
-              amount={income.total}
-            />
             <h2 className="mb-1 font-semibold">بعدش چی شد؟</h2>
             <Lines
               lines={[

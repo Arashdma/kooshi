@@ -82,7 +82,14 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
         <p className="py-16 text-center text-muted">برای {formatMonth(month)} هنوز خرجی نشناختم.</p>
       ) : (
         <div className="space-y-10">
-          <section className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section className="report-grid">
+            <Donut
+              slices={slices}
+              selected={selection && (slices.some((s) => s.id === selected) ? selected : OTHER)}
+              onSelect={setSelected}
+              title={title}
+              amount={total(shown)}
+            />
             <ul className="-mx-3">
               {spent.map((c) => (
                 <BarRow
@@ -98,21 +105,12 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
                 />
               ))}
             </ul>
-            <div>
-              <Donut
-                slices={slices}
-                selected={selection && (slices.some((s) => s.id === selected) ? selected : OTHER)}
-                onSelect={setSelected}
-                title={title}
-                amount={total(shown)}
-              />
-              <Places
-                places={places}
-                isFiltered={selection !== null}
-                onSearch={onSearch}
-                searchAll={selection?.length === 1 ? title : ''}
-              />
-            </div>
+            <Places
+              places={places}
+              isFiltered={selection !== null}
+              onSearch={onSearch}
+              searchAll={selection?.length === 1 ? title : ''}
+            />
           </section>
           <DailyBars key={month} month={month} daily={report.daily} />
         </div>

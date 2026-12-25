@@ -150,10 +150,13 @@ public final class MainActivity extends Activity {
     /* ------------------------------- Files in ------------------------------ */
 
     private void receive(Intent intent) {
+        // Android repeats an old share when Kooshi is opened again from the list of recent apps.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         if (Intent.ACTION_VIEW.equals(intent.getAction())) {
             if (intent.getData() != null) pendingFiles.add(intent.getData());
         } else {
-            pendingFiles.addAll(filesIn(intent.getClipData()));
+            List<Uri> files = filesIn(intent.getClipData());
+            pendingFiles.addAll(files.isEmpty() ? filesIn(intent) : files);
         }
         openPendingFiles();
     }
@@ -162,6 +165,20 @@ public final class MainActivity extends Activity {
         List<Uri> files = new ArrayList<>();
         for (int i = 0; clip != null && i < clip.getItemCount(); i++)
             if (clip.getItemAt(i).getUri() != null) files.add(clip.getItemAt(i).getUri());
+        return files;
+    }
+
+    /** Where apps that do not fill the clip put their files. */
+    @SuppressWarnings("deprecation")
+    private static List<Uri> filesIn(Intent intent) {
+        List<Uri> files = new ArrayList<>();
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            Uri file = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (file != null) files.add(file);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+            List<Uri> several = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (several != null) files.addAll(several);
+        }
         return files;
     }
 
@@ -174,7 +191,11 @@ public final class MainActivity extends Activity {
             try (InputStream stream = getContentResolver().openInputStream(file)) {
                 String content = Base64.encodeToString(readAll(stream), Base64.NO_WRAP);
                 webView.evaluateJavascript(
-                    "window.openKooshiBytes?.(" + JSONObject.quote(name) + ", \"" + content + "\")", null);
+                    // The page has loaded, but may still be drawing for the first time.
+                    "(async (name, content) => {"
+                        + "for (let i = 0; i < 200 && !window.openKooshiBytes; i++) await new Promise((r) => setTimeout(r, 50));"
+                        + "window.openKooshiBytes(name, content);"
+                        + "})(" + JSONObject.quote(name) + ", \"" + content + "\")", null);
             } catch (IOException | SecurityException error) {
                 showAlert(getString(R.string.cannot_open), name);
             }

@@ -153,7 +153,7 @@ async function closeForeignMessages() {
   await wait(1500);
 }
 /** Taps what the system shows, which is outside our page. */
-async function tap(label) {
+async function tap(label, holdFor = 0) {
   const [x1, y1, x2, y2] = await until(
     `«${label}» on the screen`,
     async () => {
@@ -170,7 +170,8 @@ async function tap(label) {
     },
     90,
   );
-  shell(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`);
+  const point = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
+  shell(holdFor ? `input swipe ${point} ${point} ${holdFor}` : `input tap ${point}`);
 }
 const click = (text) =>
   until(`button «${text}»`, () =>
@@ -191,6 +192,11 @@ const go = (label) =>
     `[...document.querySelectorAll('aside button')].find((b) => b.offsetParent && (b.innerText.includes('${label}') || b.ariaLabel === '${label}')).click()`,
   );
 const hasReport = () => ask(`!!document.querySelector('aside nav')`);
+
+const DONUT = `(() => {
+  const donut = document.querySelector('main circle[stroke-dasharray]').closest('svg').getBoundingClientRect();
+  return [donut.width, donut.height, donut.top - document.querySelector('main ul').getBoundingClientRect().top];
+})()`;
 
 const tests = {
   async 'asks for no permission'() {
@@ -334,6 +340,59 @@ const tests = {
       (await page.text()).includes('۵ تکراری'),
     );
     screen('5-shared');
+  },
+  /** The way most people will do it: Files, a long press, Share, Kooshi. */
+  async 'takes statements from the share menu, also the very first time'() {
+    stop();
+    shell(`pm clear ${APP}`);
+    shell('rm -f /sdcard/Download/*');
+    adb('push', 'windows/tests/sample.pdf', '/sdcard/Download/mellat.pdf');
+    adb('push', 'tests/fixtures/melli.xlsx', '/sdcard/Download/melli.xlsx');
+    findNewFiles();
+    await wait(2000);
+    shell(
+      'am force-stop com.android.documentsui; am start -a android.intent.action.VIEW_DOWNLOADS',
+    );
+    await wait(4000);
+    await tap('mellat.pdf', 1500);
+    await tap('melli.xlsx');
+    await wait(1000);
+    screen('6-files');
+    await tap('Share');
+    await wait(4000);
+    screen('6-share-menu');
+    await tap('کوشی');
+    await connect();
+    await until('the report', hasReport);
+    await until('both files', () => saved().transactions.length === 8);
+    await wait(1500);
+    screen('6-shared-both');
+    check('Mellat', saved().transactions.filter((t) => t.bank === 'ملت').length, 5);
+    check('Melli', saved().transactions.filter((t) => t.bank === 'ملی').length, 3);
+  },
+  async 'looks right with a month full of spending'() {
+    stop();
+    shell(`pm clear ${APP}`);
+    await start();
+    await click('آره');
+    await wait(3000);
+    screen('7-question');
+    await click('رد کن');
+    await click('فعلاً با نمونه');
+    await until('the report', hasReport);
+    await wait(1500);
+    screen('7-report');
+    const [width, height, top] = await ask(DONUT);
+    check('the donut is round', Math.abs(width - height) < 1);
+    check('the donut comes before the list', top < 0);
+    await ask('scrollTo(0, 620)');
+    await wait(1000);
+    screen('7-report-below');
+    for (const [name, label] of Object.entries(SCREENS)) {
+      await go(label);
+      await wait(1500);
+      screen(`7-${name}`);
+    }
   },
   async 'survives turning, big text and the end of its web process'() {
     shell(

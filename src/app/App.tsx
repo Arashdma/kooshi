@@ -52,6 +52,8 @@ export function App() {
   const [alsoForget, setAlsoForget] = useState(false);
   const [restoring, setRestoring] = useState<File[] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const inbox = useRef<File[]>([]);
+  const isBusy = useRef(false);
 
   const entries = useMemo(() => identify(state), [state]);
   const { months, first } = useMemo(() => reportMonths(entries), [entries]);
@@ -72,24 +74,35 @@ export function App() {
     else void readFiles(files);
   };
   const readFiles = async (files: File[]) => {
-    if (!files.length || isReading) return;
+    inbox.current.push(...files);
+    if (!inbox.current.length || isBusy.current) return;
+    isBusy.current = true;
     setIsReading(true);
     setNotices([]);
-    const result = await importFiles(files, latest.current);
-    if (result.state !== latest.current) {
-      commit(result.state);
-      // Coming from onboarding or a backup, the report is what there is to see.
-      if (!month || files.some(isBackup)) show('report');
+    const all: Notice[] = [];
+    // Another app hands over its files one by one, so more may arrive while one is read.
+    while (inbox.current.length) {
+      const batch = inbox.current.splice(0);
+      const result = await importFiles(batch, latest.current);
+      if (result.state !== latest.current) {
+        commit(result.state);
+        // Coming from onboarding or a backup, the report is what there is to see.
+        if (!month || batch.some(isBackup)) show('report');
+      }
+      all.push(...result.notices);
     }
-    setNotices(result.notices);
+    isBusy.current = false;
+    setNotices(all);
     setIsReading(false);
   };
   const openBackup = useEffectEvent((name: string, content: string) =>
     addFiles([new File([content], name)]),
   );
-  const openBytes = useEffectEvent((name: string, base64: string) =>
-    addFiles([new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name)]),
-  );
+  /** Shared from another app. The report says what came in. */
+  const openBytes = useEffectEvent((name: string, base64: string) => {
+    if (hasReport) show('report');
+    addFiles([new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name)]);
+  });
   /** The back button of a phone: closes a dialog, then goes to the report, then leaves. */
   const goBack = useEffectEvent((): boolean => {
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
