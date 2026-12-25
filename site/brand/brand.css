@@ -80,7 +80,7 @@ dt{font-size:clamp(25px,3.4vw,42px);font-weight:800;line-height:1.5}
 dd{color:var(--muted);text-decoration:line-through;text-decoration-color:#a09c9399}
 .truth{font-size:clamp(19px,2.2vw,27px);font-weight:500;max-width:31em}
 
-.films{margin-top:40px}.stars{display:grid;grid-template-columns:minmax(0,81fr) minmax(0,256fr);gap:16px;align-items:start}.talls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:32px;align-items:start}
+.films{margin-top:40px}.stars{display:grid;grid-template-columns:minmax(0,81fr) minmax(0,256fr);gap:16px;align-items:start}.talls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:32px;align-items:start}
 .films video,.films .soon{width:100%;border-radius:22px;background:var(--surface);object-fit:contain}
 :is(.tall,.story) :is(video,.soon){aspect-ratio:9/16}.wide :is(video,.soon){aspect-ratio:16/9}
 .soon{display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted)}
