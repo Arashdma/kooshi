@@ -64,12 +64,18 @@ flowchart LR
 3. **Recognising.** `payee.ts` turns the bank's description into a stable key, such as a card terminal, payment gateway, card or account number.
 4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. `own-money.ts` finds both sides of a move between own accounts by card, IBAN, name, bank, tracking number and time, and gives up when any of these points to somebody else. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again.
 5. **Reporting.** `report.ts` computes everything from the entries; no totals are stored. Transfers and savings are not spending, and a friend's share of a bill reduces that category.
+6. **Knowing what is missing.** `coverage.ts` follows the running balance of each bank. Where it jumps, days are missing, and the report says which. A month is only compared with the one before (`changes.ts`) when both are there and mostly known, and half a month only with the same half.
+7. **Looking ahead.** `recurring.ts` finds what is paid every month: rent, loans, subscriptions, bills, family. Places people visit because they like to are left out, however regular they are.
 
 Amounts are signed integers in rial and dates are Jalali strings (`YYYY/MM/DD`) throughout.
 
 ### Marking the answers
 
 `tests/life` makes up people with several banks and months of salaries, rent, loans, friends, failed payments and coincidences, writes their statements the way each bank does, and knows the truth of every row. The tests give those files to Kooshi, answer its questions, and expect no wrong answer and the right totals for every month, in any order of files.
+
+### When a file cannot be read
+
+Kooshi offers a description of its layout: the headings, with every number and every other word blacked out (`problem.ts`). The user sees all of it, copies it and sends it, or not. Nothing is sent by the app.
 
 ### Layout
 

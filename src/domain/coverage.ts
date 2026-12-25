@@ -20,6 +20,8 @@ export interface Coverage {
   /** Banks whose statement stops well before the others do. */
   behind: { bank: string; until: string }[];
   banks: BankCoverage[];
+  /** The first day there is anything from, 1 for a month that has its beginning. */
+  from: number;
   /** The last day all banks reach. */
   until: number;
   /** Nothing is known to be missing, and the month is over. */
@@ -114,6 +116,7 @@ export function monthCoverage(transactions: Transaction[], month: Month): Covera
         return !isMissing && i + 1 >= begins && i + 1 <= reach(b);
       }),
     })),
+    from: begins,
     until,
     isWhole: gaps.length === 0 && begins === 1 && until === size && shown.length > 0,
   };

@@ -16,7 +16,7 @@ The Mac app is not in the App Sandbox: WebKit does not run in a sandbox that has
 
 ## Where the data is
 
-`~/Library/Application Support/Koosh`, readable only by your user account: `state.json`, plus one copy per day for the last seven days it was opened. It is not encrypted by the app; FileVault does that. On Android it is the app's private folder, left out of Google's backups, and it goes when the app is uninstalled. On Windows it is `%LOCALAPPDATA%\Kooshi`, and BitLocker or device encryption does the encrypting. Uninstalling there leaves it. Delete the folder to delete everything. Backups you export go where you save them.
+`~/Library/Application Support/Koosh`, readable only by your user account: `state.json`, plus one copy per day for the last seven days it was opened. It is not encrypted by the app; FileVault does that. On Android it is the app's private folder, left out of Google's backups, and it goes when the app is uninstalled. On Windows it is `%LOCALAPPDATA%\Kooshi`, and BitLocker or device encryption does the encrypting. Uninstalling there leaves it. The lock in the Android settings lets the phone itself ask for the finger or code of its owner before Kooshi opens (`AppLock.java`), and hides Kooshi in the list of recent apps. It keeps people who hold the unlocked phone out; it does not encrypt anything. Delete the folder to delete everything. Backups you export go where you save them.
 
 ## Reporting a problem
 

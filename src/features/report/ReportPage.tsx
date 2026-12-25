@@ -6,8 +6,8 @@ import { CATEGORY_STYLE, OTHER_COLOR } from '../../components/category-style';
 import { Kooshi } from '../../components/Kooshi';
 import { categoryName } from '../../domain/categories';
 import { monthChanges, monthTotals } from '../../domain/changes';
-import { comparableUntil, monthCoverage } from '../../domain/coverage';
-import { formatMonth, monthName } from '../../domain/dates';
+import { comparableUntil, monthCoverage, type Coverage } from '../../domain/coverage';
+import { daysInMonth, formatMonth, monthName } from '../../domain/dates';
 import { monthReport, type CategoryTotal, type Place } from '../../domain/report';
 import { formatMoney, formatNumber } from '../../domain/text';
 import type { Ahead } from '../../domain/recurring';
@@ -55,6 +55,7 @@ export function ReportPage({
     () => monthCoverage(state.transactions, month),
     [state.transactions, month],
   );
+  const part = partOfMonth(month, coverage);
   const changes = useMemo(() => {
     const until = comparableUntil(state.transactions, month);
     return until ? monthChanges(entries, month, until) : null;
@@ -93,6 +94,7 @@ export function ReportPage({
     <>
       <header className="relative mb-7 flex items-start justify-between gap-4">
         <Total label={`خرج ${monthName(month)}`} amount={report.spent}>
+          {part && <p className="text-sm text-attention">{part}</p>}
           {changes && <p className="text-sm text-muted">{changeText(month, changes)}</p>}
         </Total>
         <div className="max-md:absolute max-md:end-0 max-md:-top-2">{picker}</div>
@@ -186,6 +188,13 @@ export function ReportPage({
       )}
     </>
   );
+}
+
+/** Said when a month has only its beginning or its end, so its total is not taken for a whole one. */
+function partOfMonth(month: Month, { from, until, behind }: Coverage): string {
+  const day = (n: number) => `${formatNumber(n)} ${monthName(month)}`;
+  if (from > 1) return `فقط از ${day(from)} به بعد رو دارم`;
+  return until > 0 && until < daysInMonth(month) && !behind.length ? `تا ${day(until)}` : '';
 }
 
 interface PlacesProps {

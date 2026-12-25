@@ -126,6 +126,15 @@ describe('what is missing', () => {
     expect(until).toBeLessThan(13);
     expect(comparableUntil(all, last)).toBe(until);
   });
+  test('a month that only has its end says so', () => {
+    const person = makePerson(6, habits);
+    const [month] = person.months;
+    const rows = read(person).filter((t) => t.date >= `${month}/20`);
+    expect(monthCoverage(rows, month)).toMatchObject({ isWhole: false, gaps: [] });
+    expect(monthCoverage(rows, month).from).toBeGreaterThanOrEqual(20);
+    expect(monthCoverage(rows, person.months[1])).toMatchObject({ isWhole: true, from: 1 });
+    expect(comparableUntil(rows, person.months[1])).toBeNull();
+  });
   test('nothing is compared with a month that is not there', () => {
     const person = makePerson(4, habits);
     expect(comparableUntil(read(person), person.months[0])).toBeNull();
