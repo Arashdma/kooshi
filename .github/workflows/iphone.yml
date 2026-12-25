@@ -24,6 +24,11 @@ jobs:
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone"
       - run: node iphone/tests/app.mjs build/shots
+      - name: What Safari's driver says
+        if: failure()
+        run: |
+          find ~/Library/Logs/com.apple.WebDriver -type f -exec tail -n 60 {} +
+          ls -t ~/Library/Logs/DiagnosticReports | head
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -49,7 +49,7 @@ const server = createServer((request, response) => {
   }
 }).listen(PORT);
 
-const driver = spawn('safaridriver', ['-p', '8951'], { stdio: 'inherit' });
+let driver;
 let session = '';
 async function call(method, path, body) {
   const answer = await fetch(`${DRIVER}/session${session && `/${session}`}${path}`, {
@@ -59,6 +59,27 @@ async function call(method, path, body) {
   const { value } = await answer.json();
   if (value?.error) throw new Error(`${path}: ${value.message}`);
   return value;
+}
+/** On a machine that has just started, Safari may not be ready the first time. */
+async function connect() {
+  for (let left = 4; ; left--) {
+    driver = spawn('safaridriver', ['-p', '8951', '--diagnose'], { stdio: 'inherit' });
+    driver.on('exit', (code, signal) => console.log(`safaridriver ended: ${code ?? signal}`));
+    await wait(3000);
+    try {
+      ({ sessionId: session } = await call('POST', '', {
+        capabilities: {
+          alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true },
+        },
+      }));
+      return;
+    } catch (error) {
+      console.log(`No Safari yet: ${error.message} ${error.cause ?? ''}`);
+      driver.kill();
+      if (!left) throw error;
+      await wait(10_000);
+    }
+  }
 }
 const run = (script, ...args) => call('POST', '/execute/sync', { script, args });
 const open = (url) => call('POST', '/url', { url });
@@ -75,12 +96,7 @@ const screen = (name) =>
 const has = (words) => async () => (await text()).includes(words);
 
 try {
-  await wait(2000);
-  ({ sessionId: session } = await call('POST', '', {
-    capabilities: {
-      alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true },
-    },
-  }));
+  await connect();
   console.log(await run('return navigator.userAgent'));
   await open(APP);
   await until('the way to the home screen', has('Add to Home Screen'));
@@ -129,10 +145,10 @@ try {
   } catch {
     // The simulator is gone.
   }
-  console.log(`FAIL ${error.message}`);
+  console.log(`FAIL ${error.message} ${error.cause ?? ''}`);
   process.exitCode = 1;
 } finally {
   if (session) await call('DELETE', '').catch(() => {});
-  driver.kill();
+  driver?.kill();
   server.close();
 }
