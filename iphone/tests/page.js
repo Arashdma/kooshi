@@ -17,7 +17,7 @@ const STEPS = {
   async install() {
     await until('Kooshi says hello', () => words().includes('سلام'));
     // Time for a picture of it.
-    await pause(6000);
+    await pause(20_000);
     document.querySelector('[data-kooshi]').click();
     await until('the way to the home screen', () => words().includes('Add to Home Screen'));
     return navigator.userAgent;
@@ -67,6 +67,6 @@ if (STEPS[step])
       says = error.message;
     }
     // Time for a picture of how it ended.
-    await pause(8000);
+    await pause(step === 'install' ? 20_000 : 8000);
     location.href = `http://localhost:8951/?${new URLSearchParams({ step, says: [says, ...errors].join(' | ') })}`;
   });
