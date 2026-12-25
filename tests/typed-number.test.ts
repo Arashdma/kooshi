@@ -67,6 +67,6 @@ describe('amounts typed by hand', () => {
 test('days and cards', () => {
   expect(showDay('12')).toBe('۱۲');
   expect(showDay('٣١٢')).toBe('۳۱');
-  expect(showCard('6219-8610 1234٥٦٧٨۹')).toBe('۶۲۱۹ ۸۶۱۰ ۱۲۳۴ ۵۶۷۸');
-  expect(readDigits('۶۲۱۹ ٨٦١٠')).toBe('62198610');
+  expect(showCard('6037-9900 1234٥٦٧٨۹')).toBe('۶۰۳۷ ۹۹۰۰ ۱۲۳۴ ۵۶۷۸');
+  expect(readDigits('۶۰۳۷ ٩٩٠٠')).toBe('60379900');
 });

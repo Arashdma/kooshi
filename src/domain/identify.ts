@@ -15,6 +15,7 @@ import type {
   UnknownEntry,
 } from './types';
 import { addMonths, daysBetween, dayOf, monthOf, weekdayIndex } from './dates';
+import { findBrought } from './brought';
 import { findOwnMoney } from './own-money';
 import { formatNumber, hasName } from './text';
 import {
@@ -105,6 +106,14 @@ export function identify(state: Rules): Entry[] {
     ];
   });
 
+  const brought = findBrought(
+    entries,
+    state.overrides,
+    (e) =>
+      (e.known && /حساب.*خودم/.test(e.name)) || own.isNamedOwn({ transaction: e, payee: e.payee }),
+    (e) => own.pairs.has(e.id) || reversed.has(e.id),
+  );
+  for (const entry of entries) if (brought.has(entry.id)) entry.brought = true;
   for (const entry of entries) if (!entry.known) entry.suggestion = suggest(entry, entries, state);
   return [...entries, ...state.manual.map(fromManual)].sort((a, b) =>
     (b.date + b.time).localeCompare(a.date + a.time),
@@ -158,6 +167,7 @@ export function answer(state: AppState, entry: Entry, label: Label, remember: bo
   const isRemembered = remember && entry.payee.key !== '';
   const override: Override = { ...label };
   if (!isRemembered && isLearnable(entry.payee)) override.onlyThis = true;
+  if (entry.brought && label.category === 'transfer') override.certain = true;
   return {
     ...state,
     overrides: { ...state.overrides, [entry.id]: override },
@@ -361,7 +371,11 @@ function suggest(entry: UnknownEntry, all: Entry[], state: Rules): Suggestion | 
   if (payee.key.startsWith('broker:'))
     return { category: 'savings', name: payee.person, reason: 'سرمایه‌گذاری خرج نیست' };
   if (state.ownerName && hasName(payee.person ?? entry.text, state.ownerName))
-    return { category: 'transfer', name: 'حساب خودم', reason: 'به نام خودت' };
+    return {
+      category: 'transfer',
+      name: 'حساب خودم',
+      reason: entry.brought ? 'به نام خودته. یا حقوقت بود که آوردی اینجا؟' : 'به نام خودت',
+    };
   if (amount > 0) return suggestDeposit(entry, sameDay, state.profile);
 
   const twin =

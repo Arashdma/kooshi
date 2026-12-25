@@ -32,7 +32,7 @@ import type {
 } from '../../domain/types';
 import { EditDialog } from '../transactions/EditDialog';
 import { CategorySelect } from '../transactions/CategorySelect';
-import { SOURCE_IDS, sourceOf, SOURCES, type Source } from './deposit';
+import { sourceOf, SOURCES, sourcesFor, type Source } from './deposit';
 
 const SOURCE_ICONS: Record<Source, LucideIcon> = {
   income: Banknote,
@@ -41,6 +41,7 @@ const SOURCE_ICONS: Record<Source, LucideIcon> = {
   own: WalletCards,
   loan: HandCoins,
   gift: Gift,
+  brought: Banknote,
 };
 
 /** Half a million toman, in rial. */
@@ -221,12 +222,15 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
   const [category, setCategory] = useState<CategoryId | undefined>(suggestion?.category);
   const [name, setName] = useState(suggestion?.name ?? payee.person ?? '');
   const isDeposit = amount > 0;
-  const [source, setSource] = useState<Source | undefined>(sourceOf(suggestion));
+  const sources = sourcesFor(entry);
+  const [source, setSource] = useState<Source | undefined>(sourceOf(suggestion, entry.brought));
   const [remember, setRemember] = useState(isLearnable(payee) && !unusual);
 
   const submit = () => {
     const fallback = isDeposit && source ? SOURCES[source].name : '';
-    if (category) onAnswer({ category, name: name.trim() || fallback }, remember);
+    // Not everything that comes from the user's own account is a salary, so that is never learned.
+    if (category)
+      onAnswer({ category, name: name.trim() || fallback }, remember && source !== 'brought');
   };
   const choose = (id: CategoryId) => {
     setCategory(id);
@@ -250,7 +254,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
       const digit = '1234567890'.indexOf(normalize(event.key));
       if (event.key.length !== 1 || digit < 0) return;
       if (!isDeposit) choose(SPENDING[digit]);
-      else if (SOURCE_IDS[digit]) chooseSource(SOURCE_IDS[digit]);
+      else if (sources[digit]) chooseSource(sources[digit]);
     }
   });
   useEffect(() => {
@@ -314,7 +318,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
       {isDeposit ? (
         <>
           <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-3">
-            {SOURCE_IDS.map((id) => {
+            {sources.map((id) => {
               const Icon = SOURCE_ICONS[id];
               const isChosen = source === id;
               return (
@@ -370,7 +374,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
           چند تا چیز بود، تقسیمش کن
         </Button>
       )}
-      {payee.key && (
+      {payee.key && source !== 'brought' && (
         <div className="mt-3">
           <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />
         </div>

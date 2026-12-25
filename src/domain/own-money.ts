@@ -30,6 +30,8 @@ export interface OwnMoney {
    * has never seen does not count: it may well be the salary, passing through.
    */
   isOwn: (item: Item) => boolean;
+  /** Whatever says so: an account, a card or only the name. */
+  isNamedOwn: (item: Item) => boolean;
 }
 
 /** An IBAN ends with the bank's own account number. */
@@ -126,6 +128,7 @@ export function findOwnMoney(
     pairs,
     isOwn: (item) =>
       isOwnCode(item.payee.code) || (item.transaction.amount < 0 && otherSide(item) === 'own'),
+    isNamedOwn: (item) => otherSide(item) === 'own',
   };
 }
 

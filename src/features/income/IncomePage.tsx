@@ -6,6 +6,8 @@ import { CATEGORY_STYLE, OTHER_COLOR } from '../../components/category-style';
 import { Kooshi } from '../../components/Kooshi';
 import { SPENDING } from '../../domain/categories';
 import { formatMonth, monthName } from '../../domain/dates';
+import { answerBrought } from '../../domain/brought';
+import { identify } from '../../domain/identify';
 import { incomeReport, monthReport } from '../../domain/report';
 import { formatMoney } from '../../domain/text';
 import { BarRow } from '../report/BarRow';
@@ -23,7 +25,7 @@ interface Props extends PageProps {
   onIdentify: () => void;
   onSearch: (query: string) => void;
 }
-export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Props) {
+export function IncomePage({ entries, month, update, picker, onIdentify, onSearch }: Props) {
   const income = useMemo(() => incomeReport(entries, month), [entries, month]);
   const { spent, saved, unknown } = useMemo(() => monthReport(entries, month), [entries, month]);
   const sources = income.sources.map((source, i) => ({
@@ -31,6 +33,16 @@ export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Pro
     name: source.name || UNNAMED,
     color: COLORS[i] ?? OTHER_COLOR,
   }));
+  const brought = entries.filter((e) => e.brought && e.known && e.month === month);
+  const decide = (isSalary: boolean) =>
+    update(
+      (s) => answerBrought(s, brought, isSalary),
+      (next) => {
+        if (!isSalary) return 'یادم موند';
+        const now = identify(next).find((e) => e.id === brought[0].id)?.month ?? month;
+        return `رفت توی درآمد ${monthName(now)}`;
+      },
+    );
   const left = income.total - spent - saved - unknown;
 
   return (
@@ -49,6 +61,26 @@ export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Pro
           <Button size="sm" onClick={onIdentify}>
             بگم از کجا
           </Button>
+        </section>
+      )}
+
+      {brought.length > 0 && (
+        <section className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-3 border-y border-line py-3.5">
+          <Kooshi height={26} eyesOnly />
+          <p className="min-w-0 flex-1 basis-60">
+            <b className="font-semibold">
+              {formatMoney(brought.reduce((sum, e) => sum + e.amount, 0))}
+            </b>{' '}
+            از یه حساب دیگه‌ی خودت آوردی. حقوقت بود؟
+          </p>
+          <span className="flex gap-1">
+            <Button size="sm" onClick={() => decide(true)}>
+              آره، حقوقم بود
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => decide(false)}>
+              نه
+            </Button>
+          </span>
         </section>
       )}
 

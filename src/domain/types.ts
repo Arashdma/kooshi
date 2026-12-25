@@ -56,7 +56,7 @@ export interface Override extends Label {
   month?: Month;
   /** The user said this answer is for one transaction only, so nothing is learned from it. */
   onlyThis?: boolean;
-  /** The user called it income although Kooshi had taken it for a move between own accounts. */
+  /** The user insists: it is income although it looks like a move between own accounts, or it is no salary. */
   certain?: boolean;
 }
 export interface ManualEntry extends Label {
@@ -132,6 +132,8 @@ interface Resolved extends Transaction {
   payee: Payee;
   month: Month;
   manual: boolean;
+  /** From an account of the user whose statement is not here. It may be a salary. */
+  brought?: boolean;
 }
 export interface KnownEntry extends Resolved {
   known: true;

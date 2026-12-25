@@ -1,7 +1,7 @@
-import type { CategoryId, Suggestion } from '../../domain/types';
+import type { CategoryId, Entry, Suggestion } from '../../domain/types';
 
 /** Where money that came in can be from, and what that means for the report. */
-export type Source = 'income' | 'share' | 'refund' | 'own' | 'loan' | 'gift';
+export type Source = 'income' | 'share' | 'refund' | 'own' | 'loan' | 'gift' | 'brought';
 export const SOURCES: Record<
   Source,
   { label: string; effect: string; name: string; category?: CategoryId }
@@ -12,12 +12,21 @@ export const SOURCES: Record<
   own: { label: 'از حساب خودم', effect: 'حساب نمی‌شه', name: 'حساب خودم', category: 'transfer' },
   loan: { label: 'قرض', effect: 'حساب نمی‌شه', name: 'قرض', category: 'transfer' },
   gift: { label: 'هدیه', effect: 'درآمد حساب می‌شه', name: 'هدیه', category: 'income' },
+  brought: {
+    label: 'حقوقم بود، آوردمش',
+    effect: 'درآمد حساب می‌شه',
+    name: 'حقوق',
+    category: 'income',
+  },
 };
-export const SOURCE_IDS = Object.keys(SOURCES) as Source[];
+const ALWAYS = (Object.keys(SOURCES) as Source[]).filter((id) => id !== 'brought');
+/** The salary comes first where the money may be one, in place of any other income. */
+export const sourcesFor = ({ brought }: Entry): Source[] =>
+  brought ? ['brought', 'own', ...ALWAYS.filter((id) => id !== 'own' && id !== 'income')] : ALWAYS;
 
-export function sourceOf(suggestion: Suggestion | undefined): Source | undefined {
+export function sourceOf(suggestion: Suggestion | undefined, brought = false): Source | undefined {
   if (!suggestion?.category) return undefined;
-  if (suggestion.category === 'income') return 'income';
+  if (suggestion.category === 'income') return brought ? 'brought' : 'income';
   if (suggestion.category === 'transfer') return 'own';
   return suggestion.name === SOURCES.share.name ? 'share' : 'refund';
 }
