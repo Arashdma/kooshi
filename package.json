@@ -12,7 +12,7 @@
     "site": "tsc --noEmit && vite build --mode site",
     "test": "vitest run",
     "test:offline": "mkdir -p build && swiftc macos/tests/main.swift macos/OfflineWebView.swift -o build/offline-test && build/offline-test",
-    "format": "prettier --write . '!site/fonts' '!site/demo'"
+    "format": "prettier --write . '!site/fonts' '!site/demo' '!site/brand'"
   },
   "dependencies": {
     "@fontsource-variable/estedad": "^5.3.1",

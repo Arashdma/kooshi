@@ -88,7 +88,7 @@ src/site/       What the live demo on the landing page swaps out: storage and fi
 macos/          The Mac shell, in Swift.
 android/        The Android shell, in Java, and tests that use the real app on an emulator.
 windows/        The Windows shell, in C#, its installer, and tests that use the real app.
-site/           The landing page: plain HTML, CSS and one script. Only `demo/` is built.
+site/           The landing page: plain HTML, CSS and one script. `demo/` is built; `brand/` is the brand page.
 tests/          Unit tests for the domain.
 ```
 
