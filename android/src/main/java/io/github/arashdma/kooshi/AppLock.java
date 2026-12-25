@@ -143,6 +143,10 @@ final class AppLock {
         list.setGravity(Gravity.CENTER);
         list.setBackgroundColor(activity.getColor(R.color.canvas));
         list.setClickable(true);
+        // Android would lay a grey veil over the whole screen.
+        list.setFocusable(false);
+        list.setDefaultFocusHighlightEnabled(false);
+        open.setDefaultFocusHighlightEnabled(false);
         list.addView(icon, new LinearLayout.LayoutParams((int) (112 * unit), (int) (112 * unit)));
         LinearLayout.LayoutParams below = new LinearLayout.LayoutParams((int) (160 * unit), (int) (52 * unit));
         below.topMargin = (int) (32 * unit);
