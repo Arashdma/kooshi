@@ -103,16 +103,12 @@
       }
     }
   }
-  /* The bar at the bottom of a phone: what scrolls behind it shines through. */
-  .glass {
+  /* The bar at the bottom of a phone. Solid, or the page behind it gets into its labels. */
+  .bottom-bar {
     @media (width < 48rem) {
       border: 1px solid #ffffff1f;
-      background: #1c1c1ab8;
-      box-shadow:
-        inset 0 1px 0 #ffffff1a,
-        0 12px 32px -10px #000c;
-      -webkit-backdrop-filter: blur(18px) saturate(1.6);
-      backdrop-filter: blur(18px) saturate(1.6);
+      background: #1f1f1d;
+      box-shadow: 0 12px 32px -10px #000c;
     }
   }
   .field {

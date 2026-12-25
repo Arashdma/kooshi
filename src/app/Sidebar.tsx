@@ -60,7 +60,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
       <h1 className="md:px-3">
         <Logo />
       </h1>
-      <nav className="glass fixed inset-x-3 bottom-3 z-30 flex items-center rounded-[26px] px-1.5 py-1 md:static md:flex-col md:items-stretch md:gap-1 md:rounded-none md:p-0">
+      <nav className="bottom-bar fixed inset-x-3 bottom-3 z-30 flex items-center rounded-[26px] px-1.5 py-1 md:static md:flex-col md:items-stretch md:gap-1 md:rounded-none md:p-0">
         {VIEWS.slice(0, 3).map(tab)}
         <button
           type="button"
