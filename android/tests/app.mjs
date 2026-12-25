@@ -405,14 +405,20 @@ const tests = {
     }
   },
   async 'opens only for the owner of the phone, once that is turned on'() {
-    const code = async () => {
-      await wait(2500);
-      shell('input text 1234');
-      shell('input keyevent ENTER');
-      await wait(2500);
-    };
     const isInFront = () =>
       shell('dumpsys activity activities | grep -m1 ResumedActivity').includes(APP);
+    /** A slow emulator shows the question late, and loses what is typed before that. */
+    const code = async () => {
+      await until('the phone asks for its code', () => !isInFront());
+      for (let tries = 0; tries < 4 && !isInFront(); tries++) {
+        await wait(2500);
+        shell('input text 1234');
+        shell('input keyevent ENTER');
+        await until('Kooshi is back', isInFront, 10).catch(() => {});
+      }
+      check('the phone takes its code', isInFront());
+      await wait(1000);
+    };
     shell('locksettings clear --old 1234 >/dev/null 2>&1 || true');
     await go('تنظیمات');
     await click('روشنش کن');

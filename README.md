@@ -62,7 +62,7 @@ flowchart LR
 1. **Reading.** PDF.js gives text with positions, and `spreadsheet.ts` gives the cells of `.xlsx`, `.xls` and the web pages that banks name `.xls`. Iranian banks share no statement standard, so `statement.ts` finds the table by its Persian headings. It tries several readings of a PDF and keeps the one that agrees with the printed totals or the running balance.
 2. **Merging.** Overlapping statements are safe: a transaction already known by bank, date, time, amount and document number is skipped, while real repeats within one statement are kept.
 3. **Recognising.** `payee.ts` turns the bank's description into a stable key, such as a card terminal, payment gateway, card or account number.
-4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. `own-money.ts` finds both sides of a move between own accounts by card, IBAN, name, bank, tracking number and time, and gives up when any of these points to somebody else. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again.
+4. **Identifying.** For each transaction the user's own answer wins, then reversed payments and transfers between own accounts, then what was learned about the payee, then the bank's text. `own-money.ts` finds both sides of a move between own accounts by card, IBAN, name, bank, tracking number and time, and gives up when any of these points to somebody else. What is left is asked, with a suggestion when there is one. A shop charge far above its usual price is asked again. One payment can be split over several categories; the parts must add up to it, and nothing is learned about the payee from them.
 5. **Reporting.** `report.ts` computes everything from the entries; no totals are stored. Transfers and savings are not spending, and a friend's share of a bill reduces that category.
 6. **Knowing what is missing.** `coverage.ts` follows the running balance of each bank. Where it jumps, days are missing, and the report says which. A month is only compared with the one before (`changes.ts`) when both are there and mostly known, and half a month only with the same half.
 7. **Looking ahead.** `recurring.ts` finds what is paid every month: rent, loans, subscriptions, bills, family. Places people visit because they like to are left out, however regular they are.
@@ -96,7 +96,9 @@ tests/          Unit tests for the domain.
 
 The build inlines the whole page into one HTML file. The Mac shell loads it in a `WKWebView`, the Windows shell in a WebView2 and the Android shell in a `WebView`, and all pass the same messages for saving and exporting. The Mac has a menu bar; on Windows the page listens for the same shortcuts with Ctrl.
 
-Data is one JSON file, in `~/Library/Application Support/Koosh` `%LOCALAPPDATA%\Kooshi` or the app's own folder on a phone, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between all three.
+Data is one JSON file, in `~/Library/Application Support/Koosh` `%LOCALAPPDATA%\Kooshi` or the app's own folder on a phone, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between all three. After thirty new transactions without a backup, Kooshi offers to save one.
+
+On Android, `AppLock.java` can let the phone ask for the finger or code of its owner before Kooshi opens. Kooshi never sees the answer and needs no permission for it. Files shared from other apps wait in a queue, so several can come at once.
 
 Every push builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
 
