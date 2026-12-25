@@ -237,11 +237,12 @@ p {
   margin-inline-end: 0.55em;
   fill: currentColor;
 }
-/* Without the script both systems are shown. */
-[data-system='mac'] :is(.for-windows, .for-android, .for-iphone, .not-mac),
-[data-system='windows'] :is(.for-mac, .for-android, .for-iphone, .not-windows),
-[data-system='android'] :is(.for-mac, .for-windows, .for-iphone, .not-android),
-[data-system='iphone'] :is(.for-mac, .for-windows, .for-android, .not-iphone) {
+/* Without the script all systems are shown. */
+[data-system='mac'] :is(.for-windows, .for-linux, .for-android, .for-iphone, .not-mac),
+[data-system='windows'] :is(.for-mac, .for-linux, .for-android, .for-iphone, .not-windows),
+[data-system='linux'] :is(.for-mac, .for-windows, .for-android, .for-iphone, .not-linux),
+[data-system='android'] :is(.for-mac, .for-windows, .for-linux, .for-iphone, .not-android),
+[data-system='iphone'] :is(.for-mac, .for-windows, .for-linux, .for-android, .not-iphone) {
   display: none;
 }
 .other {
@@ -915,16 +916,23 @@ footer a {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Four names always fit, also on a narrow phone and before the font arrives. */
+  /* Five names always fit, also on a narrow phone and before the font arrives. */
   .systems:not([hidden]) {
     display: flex;
   }
   .systems button {
     flex: 1 1 0;
+    flex-direction: column;
     justify-content: center;
+    gap: 5px;
     min-width: 0;
-    padding: 0 4px;
-    font-size: min(16px, 4.2vw);
+    min-height: 62px;
+    padding: 0 2px;
+    font-size: min(15px, 3.9vw);
+  }
+  .systems .os {
+    margin: 0;
+    font-size: 18px;
   }
   .banks ul {
     gap: 10px;

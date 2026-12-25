@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-kooshi">
+    <comment>Kooshi backup</comment>
+    <comment xml:lang="fa">نسخه‌ی پشتیبان کوشی</comment>
+    <glob pattern="*.kooshi" weight="80"/>
+  </mime-type>
+</mime-info>

@@ -10,7 +10,7 @@ const NOW = 'now';
 const DAMAGED = 'damaged';
 
 export const isApp = true;
-export const isWindowsApp = false;
+export const isPC = false;
 export const isPhone = true;
 export const updatesItself = true;
 export const DEVICE = 'آیفون';

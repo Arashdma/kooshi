@@ -21,7 +21,9 @@ chooseSystem(
       ? 'android'
       : /Windows/.test(agent)
         ? 'windows'
-        : 'mac',
+        : /Linux|X11/.test(agent)
+          ? 'linux'
+          : 'mac',
 );
 document.querySelectorAll('.systems, .other').forEach((element) => (element.hidden = false));
 document

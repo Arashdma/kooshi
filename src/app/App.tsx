@@ -17,7 +17,7 @@ import { Onboarding } from '../features/onboarding/Onboarding';
 import { ReportPage } from '../features/report/ReportPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
-import { exportBackup, FILE_TYPES, isWindowsApp, reportToMenu } from '../platform/storage';
+import { exportBackup, FILE_TYPES, isPC, reportToMenu } from '../platform/storage';
 import { BackupReminder, dayFromNow, isBackupDue } from './BackupReminder';
 import { FileDrop } from './FileDrop';
 import { importFiles, isBackup, type Notice } from './import-files';
@@ -168,7 +168,7 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    if (!isWindowsApp) return;
+    if (!isPC) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const command = commandFor(event);
       if (!command) return;
