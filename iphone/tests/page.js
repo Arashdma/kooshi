@@ -51,6 +51,13 @@ const STEPS = {
   },
   async again() {
     await until('it is still there', () => words().includes('خرج آذر'));
+    const category = document.querySelector('.report-grid ul button');
+    const [name, amount] = category.innerText.split('\n').map((s) => s.trim());
+    category.click();
+    await until(`a category opens its own transactions: ${name}, ${amount}`, () => {
+      const [title, sum] = [...document.querySelectorAll('main h1, main header p')];
+      return title?.innerText === 'تراکنش‌ها' && sum?.innerText.includes(amount);
+    });
     return 'and the statement is still there';
   },
 };

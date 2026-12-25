@@ -8,8 +8,7 @@ export interface Slice {
 }
 interface Props {
   slices: Slice[];
-  selected: string | null;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string) => void;
   /** Shown in the middle. */
   title: string;
   amount: number;
@@ -21,7 +20,7 @@ const THICKNESS = 26;
 const GAP = 2.5;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export function Donut({ slices, selected, onSelect, title, amount }: Props) {
+export function Donut({ slices, onSelect, title, amount }: Props) {
   const [number, ...unit] = formatMoney(amount).split(' ');
   const total = slices.reduce((sum, s) => sum + s.amount, 0);
   const starts = slices.map(
@@ -44,12 +43,11 @@ export function Donut({ slices, selected, onSelect, title, amount }: Props) {
               r={RADIUS}
               fill="none"
               stroke={slice.color}
-              strokeWidth={selected === slice.id ? THICKNESS + 8 : THICKNESS}
+              strokeWidth={THICKNESS}
               strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
               strokeDashoffset={-starts[i] * CIRCUMFERENCE - GAP / 2}
-              opacity={selected && selected !== slice.id ? 0.3 : 1}
-              className="cursor-pointer transition-[opacity,stroke-width]"
-              onClick={() => onSelect(selected === slice.id ? null : slice.id)}
+              className="cursor-pointer transition-opacity hover:opacity-80"
+              onClick={() => onSelect(slice.id)}
             >
               <title>{`${slice.label}: ${formatNumber((slice.amount / total) * 100, 0)}٪`}</title>
             </circle>

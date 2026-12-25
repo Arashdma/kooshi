@@ -3,7 +3,7 @@ import { categoryName } from '../../domain/categories';
 import type { Changes, MonthTotal } from '../../domain/changes';
 import { addMonths, monthName } from '../../domain/dates';
 import { formatMoney, formatNumber } from '../../domain/text';
-import type { AppState, Month } from '../../domain/types';
+import type { AppState, CategoryId, Month } from '../../domain/types';
 import { MonthsChart } from './MonthsChart';
 
 /** Below this a month counts as the same as the one before. */
@@ -27,7 +27,7 @@ interface Props {
   totals: MonthTotal[];
   unknown: number;
   onMonth: (month: Month) => void;
-  onCategory: (query: string) => void;
+  onCategory: (category: CategoryId) => void;
 }
 export function ChangesSection({
   state,
@@ -96,7 +96,7 @@ export function ChangesSection({
                 <li key={m.category}>
                   <button
                     type="button"
-                    onClick={() => onCategory(categoryName(m.category, state))}
+                    onClick={() => onCategory(m.category)}
                     className="w-full rounded-xl px-2 py-1.5 text-start hover:bg-hover/60"
                   >
                     <span className="flex items-center gap-2.5 text-sm">

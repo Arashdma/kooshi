@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
@@ -36,6 +36,7 @@ interface Props extends PageProps {
   onAddFile: () => void;
   onIdentify: () => void;
   onSearch: (query: string) => void;
+  onCategories: (categories: CategoryId[]) => void;
 }
 export function ReportPage({
   state,
@@ -49,6 +50,7 @@ export function ReportPage({
   onAddFile,
   onIdentify,
   onSearch,
+  onCategories,
 }: Props) {
   const report = useMemo(() => monthReport(entries, month), [entries, month]);
   const coverage = useMemo(
@@ -61,15 +63,8 @@ export function ReportPage({
     return until ? monthChanges(entries, month, until) : null;
   }, [state.transactions, entries, month]);
   const totals = useMemo(() => monthTotals(entries, months), [entries, months]);
-  const [selected, setSelected] = useState<string | null>(null);
-
   const spent = report.categories.filter((c) => c.amount > 0);
   const inOther = (c: CategoryTotal) => c.amount / report.spent < MIN_SLICE;
-  const isInSelection = (c: CategoryTotal) =>
-    c.category === selected || (selected === OTHER && inOther(c));
-  const selection = spent.some(isInSelection) ? spent.filter(isInSelection) : null;
-  const shown = selection ?? spent;
-  const total = (list: CategoryTotal[]) => list.reduce((sum, c) => sum + c.amount, 0);
   // A fixed order keeps similar colours apart whatever the amounts are.
   const slices: Slice[] = (Object.keys(CATEGORY_STYLE) as CategoryId[])
     .flatMap((id) => spent.filter((c) => c.category === id && !inOther(c)))
@@ -79,14 +74,15 @@ export function ReportPage({
       amount: c.amount,
       color: CATEGORY_STYLE[c.category].color,
     }));
-  const other = total(spent.filter(inOther));
-  if (other > 0) slices.push({ id: OTHER, label: 'بقیه', amount: other, color: OTHER_COLOR });
-  const title = !selection
-    ? 'کل خرج'
-    : selected === OTHER
-      ? 'بقیه'
-      : categoryName(selection[0].category, state);
-  const places = shown
+  const others = spent.filter(inOther);
+  if (others.length)
+    slices.push({
+      id: OTHER,
+      label: 'بقیه',
+      amount: others.reduce((sum, c) => sum + c.amount, 0),
+      color: OTHER_COLOR,
+    });
+  const places = spent
     .flatMap((c) => c.places.map((p) => ({ ...p, category: c.category })))
     .sort((a, b) => b.amount - a.amount);
 
@@ -126,10 +122,11 @@ export function ReportPage({
           <section className="report-grid">
             <Donut
               slices={slices}
-              selected={selection && (slices.some((s) => s.id === selected) ? selected : OTHER)}
-              onSelect={setSelected}
-              title={title}
-              amount={total(shown)}
+              onSelect={(id) =>
+                onCategories(id === OTHER ? others.map((c) => c.category) : [id as CategoryId])
+              }
+              title="کل خرج"
+              amount={report.spent}
             />
             <ul className="-mx-3">
               {spent.map((c) => (
@@ -140,17 +137,13 @@ export function ReportPage({
                   name={categoryName(c.category, state)}
                   share={c.amount / report.spent}
                   scale={c.amount / spent[0].amount}
-                  isSelected={selected === c.category}
-                  isFaded={selection !== null && !isInSelection(c)}
-                  onClick={() => setSelected(selected === c.category ? null : c.category)}
+                  onClick={() => onCategories([c.category])}
                 />
               ))}
             </ul>
             <Places
               places={places}
-              isFiltered={selection !== null}
-              onSearch={onSearch}
-              searchAll={selection?.length === 1 ? title : ''}
+              onOpen={({ name, category }) => (name ? onSearch(name) : onCategories([category]))}
             />
           </section>
           <ChangesSection
@@ -160,7 +153,7 @@ export function ReportPage({
             totals={totals}
             unknown={report.unknown}
             onMonth={onMonth}
-            onCategory={onSearch}
+            onCategory={(category) => onCategories([category])}
           />
           {ahead.payments.length > 0 && month < ahead.month && (
             <button
@@ -197,24 +190,18 @@ function partOfMonth(month: Month, { from, until, behind }: Coverage): string {
   return until > 0 && until < daysInMonth(month) && !behind.length ? `تا ${day(until)}` : '';
 }
 
-interface PlacesProps {
-  places: (Place & { category: CategoryId })[];
-  isFiltered: boolean;
-  /** Search that lists every transaction of the selection; empty when there is none. */
-  searchAll: string;
-  onSearch: (query: string) => void;
-}
-function Places({ places, isFiltered, searchAll, onSearch }: PlacesProps) {
-  const top = places.slice(0, 8);
+type SpentPlace = Place & { category: CategoryId };
+
+function Places({ places, onOpen }: { places: SpentPlace[]; onOpen: (place: SpentPlace) => void }) {
   return (
     <div>
-      <h2 className="mb-1 font-semibold">{isFiltered ? 'کجاها؟' : 'گنده‌هاش'}</h2>
+      <h2 className="mb-1 font-semibold">گنده‌هاش</h2>
       <ul className="-mx-2">
-        {top.map((place) => (
+        {places.slice(0, 8).map((place) => (
           <li key={place.category + place.name}>
             <button
               type="button"
-              onClick={() => onSearch(place.name || searchAll)}
+              onClick={() => onOpen(place)}
               className="flex w-full items-baseline justify-between gap-3 rounded-lg px-2 py-1 text-start hover:bg-hover"
             >
               <span className="truncate">
@@ -231,16 +218,6 @@ function Places({ places, isFiltered, searchAll, onSearch }: PlacesProps) {
           </li>
         ))}
       </ul>
-      {searchAll && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-3 w-full"
-          onClick={() => onSearch(searchAll)}
-        >
-          همه‌ی تراکنش‌هاش
-        </Button>
-      )}
     </div>
   );
 }

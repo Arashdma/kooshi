@@ -9,7 +9,7 @@ import { nextMonth } from '../domain/recurring';
 import { reportMonths } from '../domain/report';
 import { emptyState } from '../domain/state';
 import { formatNumber } from '../domain/text';
-import type { AppState, Entry, Month } from '../domain/types';
+import type { AppState, CategoryId, Entry, Month } from '../domain/types';
 import { AheadPage } from '../features/ahead/AheadPage';
 import { IncomePage } from '../features/income/IncomePage';
 import { IdentifyPage } from '../features/identify/IdentifyPage';
@@ -46,6 +46,7 @@ export function App() {
   const [view, setView] = useState<View>('report');
   const [chosenMonth, setChosenMonth] = useState<Month | null>(null);
   const [query, setQuery] = useState('');
+  const [categories, setCategories] = useState<CategoryId[]>([]);
   const [depositsFirst, setDepositsFirst] = useState(false);
   const [isAddingCash, setIsAddingCash] = useState(false);
   const [notices, setNotices] = useState<Notice[]>(damaged ? [DAMAGED] : []);
@@ -65,9 +66,10 @@ export function App() {
   const ahead = useMemo(() => nextMonth(entries, first ?? '1400/01'), [entries, first]);
 
   const pickFile = () => fileInput.current?.click();
-  const show = (next: View, search = '') => {
+  const show = (next: View, search = '', only: CategoryId[] = []) => {
     setView(next);
     setQuery(search);
+    setCategories(only);
     setDepositsFirst(false);
     setIsAddingCash(false);
     scrollTo(0, 0);
@@ -313,6 +315,7 @@ export function App() {
               picker={picker}
               onIdentify={() => show('identify')}
               onSearch={(search) => show('transactions', search)}
+              onCategories={(only) => show('transactions', '', only)}
             />
           )}
           {view === 'income' && (
@@ -357,6 +360,8 @@ export function App() {
               picker={picker}
               query={query}
               onQuery={setQuery}
+              categories={categories}
+              onAllCategories={() => setCategories([])}
               isAddingCash={isAddingCash}
               onAddingCash={setIsAddingCash}
             />

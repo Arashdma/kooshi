@@ -92,8 +92,7 @@ export function IncomePage({ entries, month, update, picker, onIdentify, onSearc
         <section className="report-grid">
           <Donut
             slices={sources.map((s) => ({ ...s, id: s.name, label: s.name }))}
-            selected={null}
-            onSelect={(name) => name && onSearch(name)}
+            onSelect={onSearch}
             title="کل درآمد"
             amount={income.total}
           />

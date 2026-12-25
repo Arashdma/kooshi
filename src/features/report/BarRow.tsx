@@ -12,9 +12,6 @@ interface Props {
   share: number;
   /** Bar length, 0–1. */
   scale: number;
-  isSelected?: boolean;
-  /** Another row is selected. */
-  isFaded?: boolean;
   onClick: () => void;
 }
 export function BarRow({
@@ -25,17 +22,14 @@ export function BarRow({
   amount,
   share,
   scale,
-  isSelected,
-  isFaded,
   onClick,
 }: Props) {
   return (
     <li>
       <button
         type="button"
-        aria-pressed={isSelected}
         onClick={onClick}
-        className={`flex w-full items-center gap-4 rounded-xl px-3 py-2 text-start transition ${isSelected ? 'bg-hover' : 'hover:bg-hover/60'} ${isFaded ? 'opacity-45' : ''}`}
+        className="flex w-full items-center gap-4 rounded-xl px-3 py-2 text-start transition-colors hover:bg-hover/60"
       >
         <Icon className="size-5 shrink-0" style={{ color }} />
         <span className="min-w-0 flex-1">
