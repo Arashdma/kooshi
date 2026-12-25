@@ -14,7 +14,7 @@
 
 ---
 
-Kooshi is an offline app for macOS, Windows and Android that reads Persian bank statements and reports where the money went. It is a React page inside a small native shell, in Swift on the Mac, C# on Windows and Java on Android, that blocks all network access.
+Kooshi is an offline app for macOS, Windows, Android and iPhone that reads Persian bank statements and reports where the money went. It is a React page inside a small native shell, in Swift on the Mac, C# on Windows and Java on Android, that blocks all network access. On an iPhone it is a web app on the home screen that works without the internet.
 
 [![Latest release](https://img.shields.io/github/v/release/Arashdma/kooshi?color=ffb92e&label=release)](https://github.com/Arashdma/kooshi/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-ffb92e)](LICENSE)
@@ -43,7 +43,7 @@ For Android, `npm run android` needs JDK 17, the Android SDK and Gradle 9.6 or l
 | `npm run mac`          | Builds `build/Kooshi.app` for Apple silicon and Intel |
 | `npm run windows`      | Builds `build/Kooshi-Setup.exe`, on Windows           |
 | `npm run android`      | Builds the Android app                                |
-| `npm run site`         | Rebuilds the live demo in `site/demo`                 |
+| `npm run site`         | Rebuilds `site/demo` and the iPhone app in `site/app` |
 | `npm run format`       | Formats everything with Prettier                      |
 
 **Stack:** TypeScript, React 19, Tailwind CSS 4, Motion, PDF.js, Vite, Vitest, Swift with AppKit and WebKit, C# with Windows Forms and WebView2, and Java with Android's own WebView.
@@ -87,10 +87,11 @@ src/platform/   Files and storage.
 src/features/   One folder per screen.
 src/components/ Shared UI, and Kooshi.
 src/site/       What the live demo on the landing page swaps out: storage and file reading.
+src/web/        The web app for iPhone: storage, the worker that keeps it on the phone, how to install it.
 macos/          The Mac shell, in Swift.
 android/        The Android shell, in Java, and tests that use the real app on an emulator.
 windows/        The Windows shell, in C#, its installer, and tests that use the real app.
-site/           The landing page: plain HTML, CSS and one script. `demo/` is built; `brand/` is the brand page.
+site/           The landing page: plain HTML, CSS and one script. `demo/` and `app/` are built; `brand/` is the brand page.
 tests/          Unit tests for the domain.
 ```
 
@@ -98,11 +99,13 @@ tests/          Unit tests for the domain.
 
 The build inlines the whole page into one HTML file. The Mac shell loads it in a `WKWebView`, the Windows shell in a WebView2 and the Android shell in a `WebView`, and all pass the same messages for saving and exporting. The Mac has a menu bar; on Windows the page listens for the same shortcuts with Ctrl.
 
-Data is one JSON file, in `~/Library/Application Support/Koosh` `%LOCALAPPDATA%\Kooshi` or the app's own folder on a phone, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between all three. After thirty new transactions without a backup, Kooshi offers to save one.
+Data is one JSON file, in `~/Library/Application Support/Koosh` `%LOCALAPPDATA%\Kooshi` or the app's own folder on a phone, with a copy per day for the last seven days it was opened. A `.kooshi` backup is the same JSON, so it moves between all of them. After thirty new transactions without a backup, Kooshi offers to save one.
 
 On Android, `AppLock.java` can let the phone ask for the finger or code of its owner before Kooshi opens. Kooshi never sees the answer and needs no permission for it. Files shared from other apps wait in a queue, so several can come at once.
 
-Every push builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
+The iPhone has no shell. `npm run site` builds the same page as plain files into `site/app`, with a service worker (`src/web/sw.js`) that puts all of them on the phone and answers every request from there. It only starts from the home screen, because Safari clears what an ordinary page saved after a week without a visit. The data is one record in IndexedDB. A new version is fetched when the app is opened online, and used the next time.
+
+Every push opens it in Safari on an iPhone simulator (`iphone/tests/app.mjs`), gives it a statement, switches the server off and opens it again. Every push also builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
 
 ### Staying offline
 
