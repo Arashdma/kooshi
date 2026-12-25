@@ -105,7 +105,7 @@ On Android, `AppLock.java` can let the phone ask for the finger or code of its o
 
 The iPhone has no shell. `npm run site` builds the same page as plain files into `site/app`, with a service worker (`src/web/sw.js`) that puts all of them on the phone and answers every request from there. It only starts from the home screen, because Safari clears what an ordinary page saved after a week without a visit. The data is one record in IndexedDB. A new version is fetched when the app is opened online, and used the next time.
 
-Every push opens it in Safari on an iPhone simulator (`iphone/tests/app.mjs`), gives it a statement, switches the server off and opens it again. Every push also builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
+Every push opens it in Safari on an iPhone simulator (`iphone/tests/app.mjs`), switches the server off, opens it again and gives it a made-up statement. Every push also builds the Windows and Android apps on GitHub, installs them, and runs `windows/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
 
 ### Staying offline
 
