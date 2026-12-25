@@ -381,7 +381,13 @@ const tests = {
     await click('رد کن');
     await click('فعلاً با نمونه');
     await until('the report', hasReport);
-    await wait(1500);
+    const drawn = await ask(`(async () => {
+      const start = performance.now();
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return Math.round(performance.now() - start);
+    })()`);
+    console.log(`three frames of the report took ${drawn} ms`);
+    await wait(4000);
     screen('7-report');
     const [width, height, top] = await ask(DONUT);
     check('the donut is round', Math.abs(width - height) < 1);

@@ -11,9 +11,10 @@
     <string name="no_screen_lock_detail">اول از تنظیمات گوشی رمز یا اثر انگشت بذار، بعد این رو روشن کن.</string>
     <string name="fine">باشه</string>
     <color name="canvas">#0F0F0E</color>
+    <color name="amber">#FFB92E</color>
     <style name="Kooshi" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
-        <item name="android:colorAccent">#FFB92E</item>
+        <item name="android:colorAccent">@color/amber</item>
         <item name="android:statusBarColor">@color/canvas</item>
         <item name="android:navigationBarColor">@color/canvas</item>
     </style>
