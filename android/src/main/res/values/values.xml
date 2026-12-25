@@ -6,6 +6,9 @@
     <string name="cannot_save_backup">پشتیبان ذخیره نشد</string>
     <string name="old_web_view">موتور صفحه‌ی گوشیت قدیمیه</string>
     <string name="old_web_view_detail">برنامه‌ی «Android System WebView» (یا کروم) رو از فروشگاه گوشیت به‌روز کن و دوباره کوشی رو باز کن.</string>
+    <string name="unlock">باز کن</string>
+    <string name="no_screen_lock">گوشیت خودش قفل نداره</string>
+    <string name="no_screen_lock_detail">اول از تنظیمات گوشی رمز یا اثر انگشت بذار، بعد این رو روشن کن.</string>
     <string name="fine">باشه</string>
     <color name="canvas">#0F0F0E</color>
     <style name="Kooshi" parent="@android:style/Theme.Material.NoActionBar">

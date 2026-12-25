@@ -46,7 +46,13 @@ export interface Rule extends Label {
   /** Skip the "unusually large amount" question for this payee. */
   anyAmount?: boolean;
 }
+/** A share of one payment that was for several things. Signed like the payment itself. */
+export interface Part extends Label {
+  amount: Rial;
+}
 export interface Override extends Label {
+  /** The payment was for more than one thing. The parts add up to it. */
+  parts?: Part[];
   month?: Month;
   /** The user said this answer is for one transaction only, so nothing is learned from it. */
   onlyThis?: boolean;
@@ -100,6 +106,8 @@ export interface AppState {
   onboarded: boolean;
   /** Buttons make no sound. */
   muted: boolean;
+  /** For the reminder: the last backup, and when to ask again. Days are Gregorian, `YYYY-MM-DD`. */
+  backup: { at?: string; count: number; remindFrom?: string };
   demo: boolean;
 }
 
@@ -119,6 +127,8 @@ export interface Payee {
   person?: string;
 }
 interface Resolved extends Transaction {
+  /** This is a share of a payment that was split. */
+  partOf?: { id: string; total: Rial };
   payee: Payee;
   month: Month;
   manual: boolean;

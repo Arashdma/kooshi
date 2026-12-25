@@ -1,16 +1,23 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import type { PageProps } from '../../app/App';
 import { Button } from '../../components/Button';
 import { CATEGORY_STYLE, OTHER_COLOR } from '../../components/category-style';
 import { Kooshi } from '../../components/Kooshi';
 import { categoryName } from '../../domain/categories';
-import { addMonths, formatMonth, monthName } from '../../domain/dates';
+import { monthChanges, monthTotals } from '../../domain/changes';
+import { comparableUntil, monthCoverage } from '../../domain/coverage';
+import { formatMonth, monthName } from '../../domain/dates';
 import { monthReport, type CategoryTotal, type Place } from '../../domain/report';
 import { formatMoney, formatNumber } from '../../domain/text';
-import type { CategoryId } from '../../domain/types';
+import type { Ahead } from '../../domain/recurring';
+import type { CategoryId, Month } from '../../domain/types';
+import { AheadBar } from '../ahead/AheadBar';
 import { BarRow } from './BarRow';
+import { changeText, ChangesSection } from './ChangesSection';
 import { DailyBars } from './DailyBars';
 import { Donut, type Slice } from './Donut';
+import { Missing } from './Missing';
 import { Total } from './Total';
 
 const OTHER = 'other';
@@ -21,11 +28,38 @@ const WORTH_ASKING = 1e6;
 
 interface Props extends PageProps {
   picker: ReactNode;
+  /** Months to compare, up to the newest whole one. */
+  months: Month[];
+  ahead: Ahead;
+  onMonth: (month: Month) => void;
+  onAhead: () => void;
+  onAddFile: () => void;
   onIdentify: () => void;
   onSearch: (query: string) => void;
 }
-export function ReportPage({ state, entries, month, picker, onIdentify, onSearch }: Props) {
+export function ReportPage({
+  state,
+  entries,
+  month,
+  picker,
+  months,
+  ahead,
+  onMonth,
+  onAhead,
+  onAddFile,
+  onIdentify,
+  onSearch,
+}: Props) {
   const report = useMemo(() => monthReport(entries, month), [entries, month]);
+  const coverage = useMemo(
+    () => monthCoverage(state.transactions, month),
+    [state.transactions, month],
+  );
+  const changes = useMemo(() => {
+    const until = comparableUntil(state.transactions, month);
+    return until ? monthChanges(entries, month, until) : null;
+  }, [state.transactions, entries, month]);
+  const totals = useMemo(() => monthTotals(entries, months), [entries, months]);
   const [selected, setSelected] = useState<string | null>(null);
 
   const spent = report.categories.filter((c) => c.amount > 0);
@@ -57,20 +91,25 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
 
   return (
     <>
-      <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+      <header className="relative mb-7 flex items-start justify-between gap-4">
         <Total label={`خرج ${monthName(month)}`} amount={report.spent}>
-          {report.change !== null && (
-            <Change value={report.change} previous={monthName(addMonths(month, -1))} />
-          )}
+          {changes && <p className="text-sm text-muted">{changeText(month, changes)}</p>}
         </Total>
-        {picker}
+        <div className="max-md:absolute max-md:end-0 max-md:-top-2">{picker}</div>
       </header>
 
+      <Missing coverage={coverage} month={month} onAddFile={onAddFile} />
       {report.unknown > WORTH_ASKING && (
         <section className="mb-8 flex flex-wrap items-center gap-4 border-y border-line py-3.5">
           <Kooshi height={26} eyesOnly />
           <p className="flex-1">
             <b className="font-semibold">{formatMoney(report.unknown)}</b> رو نشناختم.
+            {report.spent > 0 && (
+              <span className="block text-sm text-muted">
+                {formatNumber((report.spent / (report.spent + report.unknown)) * 100, 0)}٪ این ماه
+                معلومه.
+              </span>
+            )}
           </p>
           <Button size="sm" onClick={onIdentify}>
             بگم چی بود
@@ -112,21 +151,40 @@ export function ReportPage({ state, entries, month, picker, onIdentify, onSearch
               searchAll={selection?.length === 1 ? title : ''}
             />
           </section>
+          <ChangesSection
+            state={state}
+            month={month}
+            changes={changes}
+            totals={totals}
+            unknown={report.unknown}
+            onMonth={onMonth}
+            onCategory={onSearch}
+          />
+          {ahead.payments.length > 0 && month < ahead.month && (
+            <button
+              type="button"
+              onClick={onAhead}
+              className="panel block w-full p-5 text-start transition-colors hover:bg-hover"
+            >
+              <span className="mb-3 flex items-center justify-between gap-3">
+                <span>
+                  <span className="block text-lg font-bold">
+                    {monthName(ahead.month)} چقدرش از قبل رفته؟
+                  </span>
+                  <span className="block text-muted">
+                    {formatMoney(ahead.due + ahead.paid)} برای {formatNumber(ahead.payments.length)}{' '}
+                    تا پرداخت هر ماه
+                  </span>
+                </span>
+                <ChevronLeft className="size-5 shrink-0 text-muted" />
+              </span>
+              <AheadBar ahead={ahead} isSmall />
+            </button>
+          )}
           <DailyBars key={month} month={month} daily={report.daily} />
         </div>
       )}
     </>
-  );
-}
-
-function Change({ value, previous }: { value: number; previous: string }) {
-  const percent = Math.round(Math.abs(value) * 100);
-  return (
-    <p className="text-sm text-muted">
-      {percent < 3
-        ? `مثل ${previous}`
-        : `${formatNumber(percent)}٪ ${value > 0 ? 'بیشتر' : 'کمتر'} از ${previous}`}
-    </p>
   );
 }
 

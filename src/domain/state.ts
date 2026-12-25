@@ -4,6 +4,7 @@ import type {
   CategoryId,
   ManualEntry,
   Override,
+  Part,
   Profile,
   Rule,
   Transaction,
@@ -31,6 +32,7 @@ export const emptyState = (): AppState => ({
   profile: {},
   onboarded: false,
   muted: false,
+  backup: { count: 0 },
   demo: false,
 });
 
@@ -60,6 +62,7 @@ export function parseState(value: unknown): AppState {
     profile: readProfile(profile),
     onboarded: raw.onboarded === true,
     muted: raw.muted === true,
+    backup: readBackup(raw.backup),
     demo: raw.demo === true,
   };
 }
@@ -97,7 +100,26 @@ function readOverride(value: unknown): Override | null {
   if (isMonth(value.month)) override.month = value.month;
   if (value.onlyThis === true) override.onlyThis = true;
   if (value.certain === true) override.certain = true;
+  if (Array.isArray(value.parts)) {
+    const parts = value.parts.map(readPart).filter((p) => p !== null);
+    if (parts.length > 1 && parts.length === value.parts.length) override.parts = parts;
+  }
   return override;
+}
+function readPart(value: unknown): Part | null {
+  if (!isObject(value) || !isCategory(value.category) || !Number.isFinite(value.amount))
+    return null;
+  return { category: value.category, name: text(value.name), amount: value.amount as number };
+}
+function readBackup(value: unknown): AppState['backup'] {
+  const raw = isObject(value) ? value : {};
+  const day = (v: unknown) => (/^20\d\d-\d\d-\d\d$/.test(text(v)) ? text(v) : undefined);
+  const [at, remindFrom] = [day(raw.at), day(raw.remindFrom)];
+  return {
+    count: Number.isFinite(raw.count) ? (raw.count as number) : 0,
+    ...(at && { at }),
+    ...(remindFrom && { remindFrom }),
+  };
 }
 function readTransaction(value: unknown): Transaction | null {
   if (!isObject(value) || !isDate(value.date) || !Number.isFinite(value.amount) || !text(value.id))

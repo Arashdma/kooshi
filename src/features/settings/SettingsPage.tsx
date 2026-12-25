@@ -1,14 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   CalendarSync,
   DatabaseBackup,
+  Fingerprint,
   Mail,
   MessageCircleQuestionMark,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import { Button, buttonClass } from '../../components/Button';
-import { DEVICE } from '../../platform/storage';
+import { appLock, DEVICE } from '../../platform/storage';
 import type { Update } from '../../app/use-app-state';
 import type { AppState } from '../../domain/types';
 import { Credits } from './Credits';
@@ -60,6 +61,7 @@ export function SettingsPage({ state, update, onBackup, onRestore, onAskAgain, o
             ذخیره کن
           </Button>
         </Setting>
+        {appLock && <LockSetting lock={appLock} />}
         <Setting icon={Mail} title="تماس با ما" detail="ایرادی دیدی یا ایده‌ای داری؟">
           <a
             href={LINKS.telegram}
@@ -81,6 +83,23 @@ export function SettingsPage({ state, update, onBackup, onRestore, onAskAgain, o
       </ul>
       <Credits />
     </div>
+  );
+}
+
+function LockSetting({ lock }: { lock: NonNullable<typeof appLock> }) {
+  const [isOn, setIsOn] = useState(lock.isOn);
+  useEffect(() => {
+    window.onKooshiLock = setIsOn;
+    return () => {
+      delete window.onKooshiLock;
+    };
+  }, []);
+  return (
+    <Setting icon={Fingerprint} title="قفل" detail="با اثر انگشت یا رمز گوشی باز بشه.">
+      <Button variant="outline" aria-pressed={isOn} onClick={() => lock.set(!isOn)}>
+        {isOn ? 'خاموشش کن' : 'روشنش کن'}
+      </Button>
+    </Setting>
   );
 }
 

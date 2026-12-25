@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { ProblemDialog } from '../features/settings/ProblemDialog';
 import type { Notice } from './import-files';
 
 const TONES = { good: 'text-positive', warning: 'text-attention', error: 'text-danger' };
 
 export function Notices({ notices, onClose }: { notices: Notice[]; onClose: () => void }) {
+  const [layout, setLayout] = useState<string | null>(null);
   if (!notices.length) return null;
   return (
     <div role="status" className="panel mb-6 flex animate-rise items-start gap-2 p-3 ps-5">
@@ -16,6 +19,15 @@ export function Notices({ notices, onClose }: { notices: Notice[]; onClose: () =
               <span>
                 <b className="font-semibold">{notice.title}</b>{' '}
                 <span className="text-muted">{notice.detail}</span>
+                {notice.layout && (
+                  <button
+                    type="button"
+                    onClick={() => setLayout(notice.layout!)}
+                    className="block text-sm font-medium text-attention hover:underline"
+                  >
+                    کمک کن یادش بگیرم
+                  </button>
+                )}
               </span>
             </li>
           );
@@ -29,6 +41,7 @@ export function Notices({ notices, onClose }: { notices: Notice[]; onClose: () =
       >
         <X className="size-[18px]" />
       </button>
+      {layout && <ProblemDialog layout={layout} onClose={() => setLayout(null)} />}
     </div>
   );
 }

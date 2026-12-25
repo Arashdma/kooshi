@@ -281,6 +281,7 @@ const tests = {
       () => JSON.parse(shell(`cat ${file}`)).transactions,
     );
     check('same transactions', kept, saved().transactions);
+    await until('Kooshi remembers the backup', () => saved().backup.count > 0);
   },
   async 'cannot reach the network, even without the page’s own policy'() {
     check('this computer is online', (await fetch('https://example.com')).ok);
@@ -388,11 +389,59 @@ const tests = {
     await ask('scrollTo(0, 620)');
     await wait(1000);
     screen('7-report-below');
+    await click('چقدرش از قبل رفته');
+    await wait(1500);
+    screen('7-ahead');
     for (const [name, label] of Object.entries(SCREENS)) {
       await go(label);
       await wait(1500);
       screen(`7-${name}`);
     }
+  },
+  async 'opens only for the owner of the phone, once that is turned on'() {
+    const code = async () => {
+      await wait(2500);
+      shell('input text 1234');
+      shell('input keyevent ENTER');
+      await wait(2500);
+    };
+    const isInFront = () =>
+      shell('dumpsys activity activities | grep -m1 ResumedActivity').includes(APP);
+    await go('تنظیمات');
+    await click('روشنش کن');
+    await tap('باشه');
+    check('not without a code on the phone itself', await ask('KooshiAndroid.isLocked()'), false);
+    shell('locksettings set-pin 1234');
+    await click('روشنش کن');
+    await code();
+    await until('the lock is on', () => ask('KooshiAndroid.isLocked()'));
+    await until('the page knows', async () => (await page.text()).includes('خاموشش کن'));
+    screen('8-lock-on');
+    stop();
+    shell(`am start -n ${APP}/.MainActivity`);
+    await wait(3500);
+    screen('8-lock-asks');
+    check('asks before it opens', isInFront(), false);
+    shell('input keyevent BACK');
+    await wait(2000);
+    shell('input keyevent BACK');
+    await wait(2000);
+    if (!isInFront()) shell(`am start -n ${APP}/.MainActivity`);
+    await wait(2000);
+    if (!isInFront()) shell('input keyevent BACK');
+    await wait(1500);
+    screen('8-lock-closed');
+    if (isInFront()) await tap('باز کن');
+    await code();
+    await connect();
+    await until('the report', hasReport);
+    check('open', isInFront());
+    screen('8-lock-open');
+    await go('تنظیمات');
+    await click('خاموشش کن');
+    await code();
+    await until('the lock is off', async () => !(await ask('KooshiAndroid.isLocked()')));
+    shell('locksettings clear --old 1234');
   },
   async 'survives turning, big text and the end of its web process'() {
     shell(

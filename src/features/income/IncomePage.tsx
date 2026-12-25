@@ -35,9 +35,9 @@ export function IncomePage({ entries, month, picker, onIdentify, onSearch }: Pro
 
   return (
     <>
-      <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+      <header className="relative mb-7 flex items-start justify-between gap-4">
         <Total label={`درآمد ${monthName(month)}`} amount={income.total} />
-        {picker}
+        <div className="max-md:absolute max-md:end-0 max-md:-top-2">{picker}</div>
       </header>
 
       {income.unknown > 0 && (

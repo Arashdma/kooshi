@@ -179,7 +179,11 @@ internal sealed class MainWindow : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         TryToWrite(
             "پشتیبان ذخیره نشد.",
-            () => File.WriteAllText(dialog.FileName, data, new UTF8Encoding(false)));
+            () =>
+            {
+                File.WriteAllText(dialog.FileName, data, new UTF8Encoding(false));
+                _ = view?.CoreWebView2.ExecuteScriptAsync("window.onKooshiBackup?.()");
+            });
     }
 
     private async void OpenPendingBackups()

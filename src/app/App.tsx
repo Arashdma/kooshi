@@ -5,10 +5,12 @@ import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
 import { demoState } from '../domain/demo';
 import { identify, rememberAnswers } from '../domain/identify';
+import { nextMonth } from '../domain/recurring';
 import { reportMonths } from '../domain/report';
 import { emptyState } from '../domain/state';
 import { formatNumber } from '../domain/text';
 import type { AppState, Entry, Month } from '../domain/types';
+import { AheadPage } from '../features/ahead/AheadPage';
 import { IncomePage } from '../features/income/IncomePage';
 import { IdentifyPage } from '../features/identify/IdentifyPage';
 import { Onboarding } from '../features/onboarding/Onboarding';
@@ -16,6 +18,7 @@ import { ReportPage } from '../features/report/ReportPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { exportBackup, isWindowsApp, reportToMenu } from '../platform/storage';
+import { BackupReminder, dayFromNow, isBackupDue } from './BackupReminder';
 import { FileDrop } from './FileDrop';
 import { importFiles, isBackup, type Notice } from './import-files';
 import { commandFor, type MenuCommand } from './menu-commands';
@@ -59,6 +62,8 @@ export function App() {
   const { months, first } = useMemo(() => reportMonths(entries), [entries]);
   const month = chosenMonth && months.includes(chosenMonth) ? chosenMonth : first;
 
+  const ahead = useMemo(() => nextMonth(entries, first ?? '1400/01'), [entries, first]);
+
   const pickFile = () => fileInput.current?.click();
   const show = (next: View, search = '') => {
     setView(next);
@@ -95,13 +100,20 @@ export function App() {
     setNotices(all);
     setIsReading(false);
   };
+  const backedUp = useEffectEvent(() =>
+    update((s) => ({ ...s, backup: { at: dayFromNow(0), count: s.transactions.length } })),
+  );
   const openBackup = useEffectEvent((name: string, content: string) =>
     addFiles([new File([content], name)]),
   );
   /** Shared from another app. The report says what came in. */
   const openBytes = useEffectEvent((name: string, base64: string) => {
     if (hasReport) show('report');
-    addFiles([new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name)]);
+    const file = new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name);
+    if (isBackup(file)) return addFiles([file]);
+    // The others of the same share are right behind it, and one answer for all of them reads better.
+    inbox.current.push(file);
+    setTimeout(() => readFiles([]), 200);
   });
   /** The back button of a phone: closes a dialog, then goes to the report, then leaves. */
   const goBack = useEffectEvent((): boolean => {
@@ -140,11 +152,13 @@ export function App() {
     }
   });
   useEffect(() => {
+    window.onKooshiBackup = () => backedUp();
     window.openKooshiFile = (name, content) => openBackup(name, content);
     window.runKooshiCommand = (command) => runCommand(command);
     window.openKooshiBytes = (name, base64) => openBytes(name, base64);
     window.goBackInKooshi = () => goBack();
     return () => {
+      delete window.onKooshiBackup;
       delete window.openKooshiFile;
       delete window.runKooshiCommand;
       delete window.openKooshiBytes;
@@ -269,9 +283,32 @@ export function App() {
               </Button>
             </div>
           )}
+          {view === 'report' && isBackupDue(state) && (
+            <BackupReminder
+              onBackup={() => exportBackup(state)}
+              onLater={() =>
+                update((s) => ({ ...s, backup: { ...s.backup, remindFrom: dayFromNow(14) } }))
+              }
+            />
+          )}
           <Notices notices={notices} onClose={() => setNotices([])} />
+          {view === 'ahead' && (
+            <AheadPage
+              ahead={ahead}
+              state={state}
+              onSearch={(text) => {
+                setChosenMonth(first ?? null);
+                show('transactions', text);
+              }}
+            />
+          )}
           {view === 'report' && (
             <ReportPage
+              months={months.filter((m) => m <= first! || m <= month)}
+              ahead={ahead}
+              onMonth={setChosenMonth}
+              onAhead={() => show('ahead')}
+              onAddFile={pickFile}
               {...page}
               picker={picker}
               onIdentify={() => show('identify')}

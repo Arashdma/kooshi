@@ -46,9 +46,14 @@ public final class MainActivity extends Activity {
     private static final int OLDEST_WEB_VIEW = 113;
     private static final int PICK_FILES = 1;
     private static final int SAVE_BACKUP = 2;
+    private static final int UNLOCK = 3;
+    private static final int CHANGE_LOCK = 4;
+    /** Long enough to pick a file or look at the bank's app. */
+    private static final long STAYS_OPEN = 60_000;
 
     private StateStore store;
     private FrameLayout frame;
+    private AppLock lock;
     private WebView webView;
     private boolean isPageReady;
     /** Files shared with Kooshi before the page was ready. */
@@ -74,7 +79,8 @@ public final class MainActivity extends Activity {
             return view.onApplyWindowInsets(insets);
         });
         if (Build.VERSION.SDK_INT < 30) frame.setFitsSystemWindows(true);
-        setContentView(frame);
+        lock = new AppLock(this, frame, UNLOCK, CHANGE_LOCK, STAYS_OPEN);
+        setContentView(lock.view());
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher()
                 .registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
@@ -132,6 +138,10 @@ public final class MainActivity extends Activity {
     }
 
     private void goBack() {
+        if (lock.isClosed()) {
+            moveTaskToBack(true);
+            return;
+        }
         if (webView == null) {
             finish();
             return;
@@ -139,6 +149,18 @@ public final class MainActivity extends Activity {
         webView.evaluateJavascript("!!window.goBackInKooshi?.()", (wentBack) -> {
             if (!"true".equals(wentBack)) moveTaskToBack(true);
         });
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        lock.onStart();
+    }
+
+    @Override
+    protected void onStop() {
+        lock.onStop();
+        super.onStop();
     }
 
     @Override
@@ -239,6 +261,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent answer) {
         super.onActivityResult(request, result, answer);
+        if (request == UNLOCK) lock.onAnswer(result == RESULT_OK);
+        if (request == CHANGE_LOCK && lock.onChange(result == RESULT_OK)) tellLock();
         boolean isDone = result == RESULT_OK && answer != null;
         if (request == PICK_FILES && filesChosen != null) {
             List<Uri> files = isDone ? filesIn(answer.getClipData()) : new ArrayList<>();
@@ -257,9 +281,14 @@ public final class MainActivity extends Activity {
         try (OutputStream stream = getContentResolver().openOutputStream(file, "wt")) {
             if (stream == null) throw new IOException("closed");
             stream.write(data.getBytes(StandardCharsets.UTF_8));
+            webView.evaluateJavascript("window.onKooshiBackup?.()", null);
         } catch (IOException | SecurityException error) {
             showAlert(getString(R.string.cannot_save_backup), error.getLocalizedMessage());
         }
+    }
+
+    private void tellLock() {
+        if (webView != null) webView.evaluateJavascript("window.onKooshiLock?.(" + lock.isOn() + ")", null);
     }
 
     private void showAlert(String title, String detail) {
@@ -277,6 +306,18 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public String load() {
             return store.load();
+        }
+
+        @JavascriptInterface
+        public boolean isLocked() {
+            return lock.isOn();
+        }
+
+        @JavascriptInterface
+        public void setLocked(boolean isOn) {
+            runOnUiThread(() -> {
+                if (!lock.change(isOn)) showAlert(getString(R.string.no_screen_lock), getString(R.string.no_screen_lock_detail));
+            });
         }
 
         @JavascriptInterface

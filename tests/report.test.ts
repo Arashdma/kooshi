@@ -19,13 +19,11 @@ test('money paid back lowers the category it belongs to', () => {
   const report = monthReport(entries, '1405/09');
   expect(report.spent).toBe(6_000_000);
   expect(report.categories).toHaveLength(1);
-  expect(report.change).toBeNull();
 });
 test('the demo month adds up', () => {
   const report = monthReport(identify(demoState()), '1405/09');
   expect(report.categories.reduce((sum, c) => sum + c.amount, 0)).toBe(report.spent);
   expect(report.saved).toBe(180_000_000);
-  expect(report.change).toBeGreaterThan(0);
 });
 test('Jalali calendar', () => {
   expect(addMonths('1405/12', 1)).toBe('1406/01');

@@ -20,8 +20,14 @@ export function CategorySelect({ state, value, label = 'دسته', spendingOnly,
   }));
   return (
     <div>
-      <p className="mb-1 text-sm text-muted">{label}</p>
-      <Select label={label} columns={2} value={value} options={options} onChange={onChange} />
+      {label && <p className="mb-1 text-sm text-muted">{label}</p>}
+      <Select
+        label={label || 'دسته'}
+        columns={2}
+        value={value}
+        options={options}
+        onChange={onChange}
+      />
     </div>
   );
 }

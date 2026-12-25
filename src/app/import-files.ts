@@ -8,6 +8,8 @@ export interface Notice {
   tone: 'good' | 'warning' | 'error';
   title: string;
   detail: string;
+  /** The shape of a file that was not understood, ready to be sent to us. */
+  layout?: string;
 }
 
 /** A backup is JSON inside. Older ones were also named that way. */
@@ -46,7 +48,8 @@ export async function importFiles(
       }
     } catch (error) {
       const detail = error instanceof FileError ? error.message : 'این فایل رو نتونستم بخونم.';
-      notices.push({ tone: 'error', title: file.name, detail });
+      const layout = error instanceof FileError ? error.layout : undefined;
+      notices.push({ tone: 'error', title: file.name, detail, layout });
     }
   }
   // Somebody new may bring a year of five banks. One line for each bank is enough then.
@@ -60,6 +63,7 @@ export async function importFiles(
 const MANY_FILES = 4;
 /** What was read from one statement, or from all statements of a bank. */
 interface Read extends Pick<Statement, 'bank' | 'totals' | 'skippedRows'> {
+  layout?: string;
   files: number;
   count: number;
   added: number;
@@ -69,6 +73,7 @@ const join = (a: Read, b: Read): Read => ({
   files: a.files + b.files,
   count: a.count + b.count,
   added: a.added + b.added,
+  layout: a.layout ?? b.layout,
   skippedRows: a.skippedRows + b.skippedRows,
   totals: [a.totals, b.totals].includes('mismatch')
     ? 'mismatch'
@@ -79,7 +84,8 @@ const join = (a: Read, b: Read): Read => ({
 
 async function readBackup(file: File): Promise<AppState> {
   try {
-    return parseState(JSON.parse(await file.text()));
+    const state = parseState(JSON.parse(await file.text()));
+    return { ...state, backup: { ...state.backup, count: state.transactions.length } };
   } catch {
     throw new FileError('این فایل نسخه‌ی پشتیبان کوشی نیست.');
   }
@@ -94,6 +100,10 @@ function addStatement(
   return {
     ...state,
     onboarded: true,
+    // Somebody new is not asked for a backup on the first day.
+    backup: state.transactions.length
+      ? state.backup
+      : { count: 0, remindFrom: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) },
     transactions: [...state.transactions, ...added],
     ownAccounts:
       account && !state.ownAccounts.includes(account)
@@ -103,7 +113,7 @@ function addStatement(
   };
 }
 
-function describe({ bank, files, count, added, totals, skippedRows }: Read): Notice {
+function describe({ bank, files, count, added, totals, skippedRows, layout }: Read): Notice {
   const repeated = count - added;
   const totalsText = {
     match: 'جمعش با بانک می‌خونه.',
@@ -115,5 +125,6 @@ function describe({ bank, files, count, added, totals, skippedRows }: Read): Not
     tone: totals === 'mismatch' || skippedRows ? 'warning' : 'good',
     title: `${bank}: ${formatNumber(added)} تراکنش جدید${from}${repeated ? `، ${formatNumber(repeated)} تکراری` : ''}`,
     detail: totalsText + (skippedRows ? ` ${formatNumber(skippedRows)} سطر خونده نشد.` : ''),
+    layout,
   };
 }

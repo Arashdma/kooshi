@@ -198,7 +198,13 @@ const tests = {
       })()`);
       check(`the donut is round at ${scale * 100}%`, Math.abs(width - height) < 1 && width > 200);
     }
-    for (const label of ['از کجا اومد؟', 'این چی بود؟', 'تراکنش‌ها', 'پولم کجا رفت؟']) {
+    for (const label of [
+      'ماه بعد چی؟',
+      'از کجا اومد؟',
+      'این چی بود؟',
+      'تراکنش‌ها',
+      'پولم کجا رفت؟',
+    ]) {
       await current.click(label);
       await current.shot(`8-${label.replace('؟', '')}`);
     }
@@ -241,6 +247,7 @@ const tests = {
     type(file.replace(/[+^%~(){}[\]]/g, '{$&}'));
     type('{ENTER}');
     await until('the backup file', () => existsSync(file));
+    await until('Kooshi remembers the backup', () => saved().backup.count > 0);
     check(
       'same transactions',
       JSON.parse(readFileSync(file, 'utf8')).transactions,

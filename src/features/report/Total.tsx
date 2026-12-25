@@ -15,8 +15,9 @@ export function Total({
   return (
     <div>
       <p className="text-muted">{label}</p>
-      <p className="text-[60px] leading-tight font-bold">
-        {number} <span className="text-xl font-normal text-muted">{unit.join(' ')}</span>
+      <p className="text-[52px] leading-tight md:text-[60px] font-bold">
+        {number}{' '}
+        <span className="text-base font-normal text-muted md:text-xl">{unit.join(' ')}</span>
       </p>
       {children}
     </div>

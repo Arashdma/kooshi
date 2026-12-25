@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Split } from 'lucide-react';
 import type { Update } from '../../app/use-app-state';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -8,8 +9,9 @@ import { Select } from '../../components/Select';
 import { addMonths, formatDay, formatMonth, monthOf } from '../../domain/dates';
 import { isLearnable, withRule } from '../../domain/identify';
 import { formatMoney } from '../../domain/text';
-import type { AppState, CategoryId, Entry, Override } from '../../domain/types';
+import type { AppState, CategoryId, Entry, Override, Part } from '../../domain/types';
 import { CategorySelect } from './CategorySelect';
+import { draftOf, partsOf, SplitEditor, type Draft } from './SplitEditor';
 
 interface Props {
   entry: Entry;
@@ -20,7 +22,9 @@ interface Props {
   onClose: () => void;
 }
 export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props) {
-  const { payee, id } = entry;
+  const { payee } = entry;
+  const id = entry.partOf?.id ?? entry.id;
+  const total = entry.partOf?.total ?? entry.amount;
   const start = entry.known
     ? entry
     : { category: entry.suggestion?.category, name: entry.suggestion?.name ?? payee.person };
@@ -36,7 +40,13 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
   const ownMonth = monthOf(entry.date);
   const months = [...new Set([ownMonth, addMonths(ownMonth, 1), entry.month])];
 
+  const [drafts, setDrafts] = useState<Draft[] | null>(
+    entry.partOf && previous?.parts ? previous.parts.map(draftOf) : null,
+  );
+  const parts = drafts && partsOf(drafts, total);
+
   const save = () => {
+    if (parts) return saveParts(parts);
     const label = { category, name: name.trim() };
     update((s) => {
       if (entry.manual)
@@ -51,6 +61,14 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
     }, 'ذخیره شد');
     onClose();
   };
+  /** A payment for several things says nothing about the shop, so nothing is learned from it. */
+  const saveParts = (split: Part[]) => {
+    const { category, name } = split[0];
+    const override: Override = { category, name, onlyThis: true, parts: split };
+    if (month !== entry.month || previous?.month) override.month = month;
+    update((s) => ({ ...s, overrides: { ...s.overrides, [id]: override } }), 'تقسیم شد');
+    onClose();
+  };
   const remove = () => {
     update((s) => ({ ...s, manual: s.manual.filter((m) => m.id !== id) }), 'حذف شد');
     onClose();
@@ -58,14 +76,16 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
 
   return (
     <Dialog
-      title={formatMoney(entry.amount)}
+      title={formatMoney(total)}
       description={[formatDay(entry.date), entry.bank, entry.manual ? '' : payee.kind]
         .filter(Boolean)
         .join('، ')}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={save}>ذخیره</Button>
+          <Button onClick={save} disabled={drafts !== null && !parts}>
+            ذخیره
+          </Button>
           <Button variant="ghost" onClick={onClose}>
             بی‌خیال
           </Button>
@@ -77,10 +97,40 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
         </>
       }
     >
-      <CategorySelect state={state} value={category} onChange={setCategory} />
-      <Field label="اسمش">
-        <input className="field" value={name} onChange={(event) => setName(event.target.value)} />
-      </Field>
+      {drafts ? (
+        <SplitEditor state={state} total={total} drafts={drafts} onChange={setDrafts} />
+      ) : (
+        <>
+          <CategorySelect state={state} value={category} onChange={setCategory} />
+          <Field label="اسمش">
+            <input
+              className="field"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+        </>
+      )}
+      {!entry.manual && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="-ms-3"
+          onClick={() =>
+            setDrafts(
+              drafts
+                ? null
+                : [
+                    { category, name, toman: '' },
+                    { category: 'groceries', name: '', toman: '' },
+                  ],
+            )
+          }
+        >
+          <Split />
+          {drafts ? 'نه، همه‌ش یه چیز بود' : 'چند تا چیز بود، تقسیمش کن'}
+        </Button>
+      )}
       <div>
         <p className="mb-1 text-sm text-muted">مال کدوم ماهه؟</p>
         <Select
@@ -90,7 +140,7 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
           onChange={setMonth}
         />
       </div>
-      {canRemember && (
+      {canRemember && !drafts && (
         <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />
       )}
     </Dialog>

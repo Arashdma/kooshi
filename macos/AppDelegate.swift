@@ -125,7 +125,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.allowedContentTypes = [Self.backupType]
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
-            do { try data.write(to: url, options: .atomic) } catch {
+            do {
+                try data.write(to: url, options: .atomic)
+                self.webView?.evaluateJavaScript("window.onKooshiBackup?.()")
+            } catch {
                 self.showAlert("پشتیبان ذخیره نشد", error.localizedDescription)
             }
         }

@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   ChartPie,
   CircleQuestionMark,
   HandCoins,
@@ -12,15 +13,19 @@ import { Logo } from '../components/Logo';
 import { formatNumber } from '../domain/text';
 import { isAndroidApp } from '../platform/storage';
 
-export type View = 'report' | 'income' | 'identify' | 'transactions' | 'settings';
+export type View = 'report' | 'ahead' | 'income' | 'identify' | 'transactions' | 'settings';
 /** `short` is for the bar at the bottom of a phone. */
 const VIEWS: { id: View; label: string; short: string; icon: LucideIcon }[] = [
   { id: 'report', label: 'پولم کجا رفت؟', short: 'کجا رفت؟', icon: ChartPie },
+  { id: 'ahead', label: 'ماه بعد چی؟', short: 'ماه بعد', icon: CalendarDays },
   { id: 'income', label: 'از کجا اومد؟', short: 'از کجا؟', icon: HandCoins },
   { id: 'identify', label: 'این چی بود؟', short: 'چی بود؟', icon: CircleQuestionMark },
   { id: 'transactions', label: 'تراکنش‌ها', short: 'تراکنش‌ها', icon: List },
   { id: 'settings', label: 'تنظیمات', short: 'تنظیمات', icon: Settings },
 ];
+
+/** On a phone these open from the header and from the report. */
+const isElsewhere = (id: View) => id === 'settings' || id === 'ahead';
 
 interface Props {
   view: View;
@@ -36,7 +41,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
       type="button"
       aria-current={view === id ? 'page' : undefined}
       onClick={() => onView(id)}
-      className={`relative min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs whitespace-nowrap transition-colors md:flex md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-[15px] ${id === 'settings' ? 'hidden' : 'flex'} ${view === id ? 'font-semibold md:bg-hover' : 'text-muted hover:text-ink md:hover:bg-hover'}`}
+      className={`relative min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs whitespace-nowrap transition-colors md:flex md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-[15px] ${isElsewhere(id) ? 'hidden' : 'flex'} ${view === id ? 'font-semibold md:bg-hover' : `text-muted hover:text-ink md:hover:bg-hover ${id === 'report' && view === 'ahead' ? 'max-md:font-semibold max-md:text-ink' : ''}`}`}
     >
       <Icon className="size-[21px] md:size-[19px]" />
       <span className="md:hidden">{short}</span>
@@ -56,7 +61,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
         <Logo />
       </h1>
       <nav className="glass fixed inset-x-3 bottom-3 z-30 flex items-center rounded-[26px] px-1.5 py-1 md:static md:flex-col md:items-stretch md:gap-1 md:rounded-none md:p-0">
-        {VIEWS.slice(0, 2).map(tab)}
+        {VIEWS.slice(0, 3).map(tab)}
         <button
           type="button"
           data-add
@@ -67,7 +72,7 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
         >
           <Plus className={`size-8 ${isReading ? 'animate-pulse' : ''}`} strokeWidth={2.6} />
         </button>
-        {VIEWS.slice(2).map(tab)}
+        {VIEWS.slice(3).map(tab)}
       </nav>
       <button
         type="button"

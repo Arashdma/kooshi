@@ -6,6 +6,7 @@ import type {
   Label,
   ManualEntry,
   Override,
+  Part,
   Payee,
   Profile,
   Rule,
@@ -56,7 +57,7 @@ export function identify(state: Rules): Entry[] {
   const learned = learnFromAnswers(items, state);
   const own = findOwnMoney(items, state);
 
-  const entries: Entry[] = items.map(({ transaction, payee, label }) => {
+  const entries = items.flatMap(({ transaction, payee, label }): Entry[] => {
     const base = { ...transaction, payee, manual: false };
     const override = state.overrides[transaction.id];
     const rule = findRule(transaction, payee, state.rules) ?? learned.find(payee, transaction);
@@ -86,9 +87,22 @@ export function identify(state: Rules): Entry[] {
         transaction,
         !!rule?.forNextMonth || (answer?.category === 'income' && state.profile.paidAt !== 'start'),
       );
-    return answer
-      ? { ...base, month, known: true, category: answer.category, name: answer.name }
-      : { ...base, month, known: false, unusual };
+    if (override?.parts && isWholeOf(override.parts, transaction))
+      return override.parts.map((part, i) => ({
+        ...base,
+        id: `${transaction.id}#${i}`,
+        amount: part.amount,
+        category: part.category,
+        name: part.name,
+        partOf: { id: transaction.id, total: transaction.amount },
+        month,
+        known: true,
+      }));
+    return [
+      answer
+        ? { ...base, month, known: true, category: answer.category, name: answer.name }
+        : { ...base, month, known: false, unusual },
+    ];
   });
 
   for (const entry of entries) if (!entry.known) entry.suggestion = suggest(entry, entries, state);
@@ -96,6 +110,10 @@ export function identify(state: Rules): Entry[] {
     (b.date + b.time).localeCompare(a.date + a.time),
   );
 }
+
+/** Parts that do not add up to the payment any more are not used. */
+const isWholeOf = (parts: Part[], { amount }: Transaction) =>
+  parts.reduce((sum, p) => sum + p.amount, 0) === amount;
 
 /**
  * A second fixed income: the same amount around the same day, as answered before. Once is enough for
@@ -183,7 +201,7 @@ function learnFromAnswers(
   const answers = new Map<string, { override: Override; size: number }[]>();
   for (const { transaction, payee } of items) {
     const override = state.overrides[transaction.id];
-    if (!override || !payee.key || payee.key.startsWith('tag:')) continue;
+    if (!override || override.parts || !payee.key || payee.key.startsWith('tag:')) continue;
     if (isLearnable(payee) && override.onlyThis) continue;
     const size = Math.abs(transaction.amount);
     answers.set(payee.key, [...(answers.get(payee.key) ?? []), { override, size }]);
@@ -256,7 +274,7 @@ const isShop = (payee: Payee) => /^(pos|net):/.test(payee.key);
 
 /** Purchases the user filed under something else say nothing about what is usual for the rule. */
 const isTypical = (t: Transaction, rule: Rule | undefined, overrides: AppState['overrides']) =>
-  !overrides[t.id] || overrides[t.id].category === rule?.category;
+  !overrides[t.id] || (!overrides[t.id].parts && overrides[t.id].category === rule?.category);
 
 /** Catches things like a gym fee on a terminal that otherwise sells bottled water. */
 function isUnusual(transaction: Transaction, rule: Rule, siblings: Transaction[]): boolean {

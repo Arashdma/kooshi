@@ -1,5 +1,6 @@
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
-import { decodeText, LockedFile, readSpreadsheet } from '../domain/spreadsheet';
+import { describePage, describeTable } from '../domain/problem';
+import { decodeText, LockedFile, readSpreadsheet, type Table } from '../domain/spreadsheet';
 import {
   parseCsv,
   parsePages,
@@ -11,30 +12,49 @@ import {
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 /** An error whose message can be shown to the user as is. */
-export class FileError extends Error {}
-
-export async function readStatement(file: File): Promise<Statement> {
-  if (file.size > MAX_FILE_SIZE) throw new FileError('این فایل زیادی بزرگه.');
-  const statement = /\.pdf$/i.test(file.name)
-    ? parsePages(await readPdf(file), file.name)
-    : /\.(xlsx?|xlsm|html?|xml|csv|tsv|txt)$/i.test(file.name)
-      ? await readTable(file)
-      : null;
-  if (!statement) throw new FileError('فقط PDF، اکسل یا CSV رو می‌تونم بخونم.');
-  if (!statement.transactions.length) throw new FileError('جدول تراکنش‌ها رو توش پیدا نکردم.');
-  return statement;
+export class FileError extends Error {
+  /** What the file looks like, without its contents. For a bank that Kooshi does not know yet. */
+  layout?: string;
 }
 
+export async function readStatement(file: File): Promise<Statement & { layout?: string }> {
+  if (file.size > MAX_FILE_SIZE) throw new FileError('این فایل زیادی بزرگه.');
+  const seen: Seen = {};
+  const statement = /\.pdf$/i.test(file.name)
+    ? parsePages((seen.pages = await readPdf(file)), file.name)
+    : /\.(xlsx?|xlsm|html?|xml|csv|tsv|txt)$/i.test(file.name)
+      ? await readTable(file, seen)
+      : null;
+  if (!statement) throw new FileError('فقط PDF، اکسل یا CSV رو می‌تونم بخونم.');
+  if (!statement.transactions.length) {
+    const error = new FileError('جدول تراکنش‌ها رو توش پیدا نکردم.');
+    error.layout = describe(seen);
+    throw error;
+  }
+  const isDoubtful = statement.totals === 'mismatch' || statement.skippedRows > 0;
+  return isDoubtful ? { ...statement, layout: describe(seen) } : statement;
+}
+
+/** What was read, before it was understood. */
+interface Seen {
+  pages?: PositionedText[][];
+  tables?: Table[];
+}
+const describe = ({ pages, tables }: Seen) =>
+  pages ? describePage(pages[0] ?? []) : (tables ?? []).map(describeTable).join('\n\n');
+
 /** Banks give text or web pages an Excel name, so the content decides and not the name. */
-async function readTable(file: File): Promise<Statement> {
+async function readTable(file: File, seen: Seen): Promise<Statement> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   try {
     const sheets = await readSpreadsheet(bytes);
-    if (sheets) return parseSheets(sheets, file.name);
+    if (sheets) return parseSheets((seen.tables = sheets), file.name);
   } catch (error) {
     throw new FileError(error instanceof LockedFile ? 'این اکسل رمز داره.' : 'این اکسل خرابه.');
   }
-  return parseCsv(decodeText(bytes), file.name);
+  const text = decodeText(bytes);
+  seen.tables = [text.split('\n').map((line) => line.split(/[,;\t]/))];
+  return parseCsv(text, file.name);
 }
 
 let pdfEngine: Promise<typeof import('pdfjs-dist')> | undefined;

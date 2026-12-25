@@ -1,6 +1,6 @@
 /** Answers the one question the app exists for: where did the money go this month? */
 import type { CategoryId, Entry, KnownEntry, Month } from './types';
-import { addMonths, dayOf, daysInMonth, monthOf } from './dates';
+import { dayOf, daysInMonth, monthOf } from './dates';
 
 /** One rent payment would flatten every other day of the chart. */
 const FIXED: ReadonlySet<CategoryId> = new Set(['home', 'instalments']);
@@ -26,8 +26,6 @@ interface MonthReport {
   categories: CategoryTotal[];
   /** Everyday spending per day, without the big fixed payments. Index 0 is day 1. */
   daily: number[];
-  /** Change against the previous month, or null when that month is not fully covered. */
-  change: number | null;
 }
 
 export function monthReport(entries: Entry[], month: Month): MonthReport {
@@ -45,20 +43,13 @@ export function monthReport(entries: Entry[], month: Month): MonthReport {
     if (monthOf(e.date) === month && e.amount < 0 && !FIXED.has(e.category))
       daily[dayOf(e.date) - 1] -= e.amount;
 
-  const spent = total(spending);
-  const previousMonth = addMonths(month, -1);
-  const previous = entries.filter(
-    (e): e is KnownEntry => e.known && e.month === previousMonth && isSpending(e.category),
-  );
-  const comparable = coversWholeMonth(entries, previousMonth) && coversWholeMonth(entries, month);
   return {
-    spent,
+    spent: total(spending),
     income: -of('income'),
     saved: of('savings'),
     unknown: inMonth.reduce((sum, e) => sum + (e.known ? 0 : Math.max(0, -e.amount)), 0),
     categories,
     daily,
-    change: comparable && total(previous) > 0 ? spent / total(previous) - 1 : null,
   };
 }
 
@@ -101,14 +92,6 @@ function places(list: KnownEntry[]): Place[] {
       count: group.length,
     }))
     .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
-}
-
-/** Comparing with a half-imported month would be misleading. */
-function coversWholeMonth(entries: Entry[], month: Month): boolean {
-  const days = entries
-    .filter((e) => !e.manual && monthOf(e.date) === month)
-    .map((e) => dayOf(e.date));
-  return days.length > 0 && Math.min(...days) <= 4 && Math.max(...days) >= daysInMonth(month) - 4;
 }
 
 /** Every month there is, and the one to open first: the latest that is not just a few loose days. */

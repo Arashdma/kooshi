@@ -11,8 +11,8 @@ export function demoState(): AppState {
   const rows: Pick<Transaction, 'date' | 'time' | 'amount' | 'text'>[] = [];
   const two = (n: number) => String(n).padStart(2, '0');
 
-  for (const month of [8, 9]) {
-    const inflation = month === 8 ? 1 : 1.08;
+  for (const month of [6, 7, 8, 9]) {
+    const inflation = { 6: 0.86, 7: 0.93, 8: 1, 9: 1.08 }[month]!;
     const vary = (toman: number) => Math.round((toman * inflation) / 1000) * 1000;
     const add = (day: number, time: string, toman: number, text: string) =>
       rows.push({ date: `1405/${two(month)}/${two(day)}`, time, amount: toman * 10, text });
@@ -50,12 +50,14 @@ export function demoState(): AppState {
       directDebit(day, '08:20', vary(125_000 + i * 30_000), 'تپسی'),
     );
     shop(5, '07:15', 2_800_000, '90000020');
-    online(7, '23:10', 650_000, '90000030');
+    online(7, '23:10', month === 9 ? 790_000 : 650_000, '90000030');
     online(10, '16:00', vary(2_300_000), '90000040');
     add(11, '17:00', -540_000, 'پرداخت قبض از 90000050 نمونه');
     add(15, '22:40', 610_000, 'انتقال از اینترنت 90000060 نمونه از ک 5022290000000004');
     add(20, '10:30', -18_000_000, `انتقال وجه به شبا ${SAVINGS} به حساب پس انداز`);
     add(20, '10:30', -7_200, 'کارمزد انتقال');
+    if (month === 6) shop(19, '20:05', 2_600_000, '90000060');
+    if (month === 7) online(9, '11:30', 6_900_000, '90000070');
     if (month === 9) {
       shop(18, '19:20', 3_400_000, '90000041');
       shop(26, '12:10', 1_750_000, '90000021');
@@ -86,6 +88,8 @@ export function demoState(): AppState {
       'pos:90000011': rule('eatingOut', 'رستوران نمونه'),
       'pos:90000020': rule('health', 'باشگاه'),
       'net:90000030': rule('subscriptions', 'اشتراک فیلم و موسیقی'),
+      'pos:90000060': rule('gifts', 'کادوی تولد'),
+      'net:90000070': rule('transport', 'بلیت سفر'),
       'net:90000040': rule('clothing', 'فروشگاه لباس'),
     },
   };

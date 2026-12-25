@@ -10,6 +10,10 @@ interface NativeBridge {
 interface AndroidBridge {
   load(): string;
   postMessage(json: string): void;
+  /** Whether Kooshi asks for the finger or the code of the phone. */
+  isLocked(): boolean;
+  /** Asks for it once before anything changes, and then calls `onKooshiLock`. */
+  setLocked(isLocked: boolean): void;
 }
 declare global {
   interface Window {
@@ -22,6 +26,9 @@ declare global {
     KooshiAndroid?: AndroidBridge;
     /** Set by the page. The Android app calls it with a file that was shared with Kooshi. */
     openKooshiBytes?: (name: string, base64: string) => void;
+    /** Set by the page. The apps call it when a backup was really written. */
+    onKooshiBackup?: () => void;
+    onKooshiLock?: (isLocked: boolean) => void;
     /** Set by the page. False when there is nothing to go back to. */
     goBackInKooshi?: () => boolean;
     /** Saved state, injected by the apps before the page loads. */
@@ -74,4 +81,11 @@ export function exportBackup(state: AppState): void {
   link.download = name;
   link.click();
   URL.revokeObjectURL(link.href);
+  window.onKooshiBackup?.();
 }
+
+/** Only phones have it: a computer is locked by its own password. */
+export const appLock = android && {
+  isOn: () => android.isLocked(),
+  set: (isOn: boolean) => android.setLocked(isOn),
+};
