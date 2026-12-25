@@ -15,6 +15,10 @@ async function until(what, check) {
 }
 const STEPS = {
   async install() {
+    await until('Kooshi says hello', () => words().includes('سلام'));
+    // Time for a picture of it.
+    await pause(6000);
+    document.querySelector('[data-kooshi]').click();
     await until('the way to the home screen', () => words().includes('Add to Home Screen'));
     return navigator.userAgent;
   },

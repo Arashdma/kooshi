@@ -64,9 +64,10 @@ async function step(name) {
       if (!left) throw error;
       await wait(5000);
     }
+  let picture = 0;
   const end = Date.now() + 240_000;
   while (!(name in answers) && Date.now() < end) {
-    await simctl('io', 'booted', 'screenshot', `${shots}/${name}.png`).catch(() => {});
+    await simctl('io', 'booted', 'screenshot', `${shots}/${name}-${picture++}.png`).catch(() => {});
     await wait(1500);
   }
   if (!answers[name]?.startsWith('ok'))
