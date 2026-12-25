@@ -62,10 +62,13 @@ export function identify(state: Rules): Entry[] {
     const base = { ...transaction, payee, manual: false };
     const override = state.overrides[transaction.id];
     const rule = findRule(transaction, payee, state.rules) ?? learned.find(payee, transaction);
-    const siblings = (byPayee.get(payee.key) ?? [])
-      .map((i) => i.transaction)
-      .filter((t) => t !== transaction && isTypical(t, rule, state.overrides));
-    const unusual = !override && !!rule && isShop(payee) && isUnusual(transaction, rule, siblings);
+    /** Only looked for when needed: a shop can have thousands of payments. */
+    const siblings = () =>
+      (byPayee.get(payee.key) ?? [])
+        .map((i) => i.transaction)
+        .filter((t) => t !== transaction && isTypical(t, rule, state.overrides));
+    const unusual =
+      !override && !!rule && isShop(payee) && isUnusual(transaction, rule, siblings());
 
     let answer: Label | undefined;
     // «Income» may have been answered before the account it really came from was added.

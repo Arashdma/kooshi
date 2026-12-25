@@ -1,0 +1,74 @@
+name: Linux
+on:
+  push:
+    branches: [main, 'linux-*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    # The oldest Ubuntu that Kooshi runs on. What is built here runs on the newer ones too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev rpm
+      - run: npm run linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kooshi-linux
+          path: |
+            build/Kooshi.deb
+            build/Kooshi.rpm
+  use:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'debian:13', 'fedora:latest']
+    # A bare system, so a package that forgets to ask for something fails here.
+    container:
+      image: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: Kooshi-linux
+          path: build
+      - name: Install Kooshi
+        run: |
+          if command -v apt-get; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y ./build/Kooshi.deb
+          else
+            dnf install -y ./build/Kooshi.rpm
+          fi
+          if ldd /usr/lib/kooshi/kooshi | grep 'not found'; then exit 1; fi
+          test -x "$(command -v kooshi)"
+      - name: Install what the test needs
+        run: |
+          if command -v apt-get; then
+            DEBIAN_FRONTEND=noninteractive apt-get install -y xvfb xauth openbox dbus xdotool wmctrl imagemagick x11-xkb-utils desktop-file-utils shared-mime-info
+          else
+            dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth openbox dbus-daemon xdotool wmctrl ImageMagick setxkbmap desktop-file-utils shared-mime-info
+          fi
+          desktop-file-validate /usr/share/applications/io.github.arashdma.kooshi.desktop
+          grep -r x-kooshi /usr/share/mime/globs2
+      - name: Use it
+        run: bash linux/tests/run.sh build/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-shots-${{ strategy.job-index }}
+          path: build/shots

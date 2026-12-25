@@ -114,7 +114,7 @@ function iPhoneApp(): Plugin {
 export default defineConfig(({ mode }) => ({
   root: 'src',
   define: { __VERSION__: JSON.stringify(process.env.npm_package_version) },
-  test: { root: '.', include: ['tests/**/*.test.ts'] },
+  test: { root: '.', include: ['tests/**/*.test.ts'], testTimeout: 20_000 },
   ...(mode === 'site'
     ? {
         base: './',

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kooshi
+Name[fa]=کوشی
+Comment=See where your money went, offline
+Comment[fa]=پولم کوش؟
+Exec=kooshi %f
+Icon=io.github.arashdma.kooshi
+Categories=Office;Finance;
+MimeType=application/x-kooshi;
+StartupWMClass=io.github.arashdma.kooshi

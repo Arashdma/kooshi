@@ -1,6 +1,6 @@
 {
   "name": "koosh",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "mac": "npm run build && bash macos/build.sh",
     "windows": "npm run build && bash windows/build.sh",
+    "linux": "npm run build && bash linux/build.sh",
     "android": "npm run build && bash android/build.sh",
     "site": "tsc --noEmit && vite build --mode site && vite build --mode iphone",
     "test": "vitest run",

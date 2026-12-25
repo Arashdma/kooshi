@@ -19,7 +19,7 @@ declare global {
   interface Window {
     /** Set by the page. The Mac app calls it when a menu item is chosen. */
     runKooshiCommand?: (command: MenuCommand) => void;
-    /** Set by the page. The apps call it when a backup is opened from Finder or Explorer. */
+    /** Set by the page. The apps call it when a backup is opened from the file manager. */
     openKooshiFile?: (name: string, content: string) => void;
     webkit?: { messageHandlers?: { koosh?: NativeBridge } };
     chrome?: { webview?: NativeBridge };
@@ -47,14 +47,19 @@ const android = window.KooshiAndroid;
 const androidBridge: NativeBridge | undefined = android && {
   postMessage: (message) => android.postMessage(JSON.stringify(message)),
 };
-const bridge = window.webkit?.messageHandlers?.koosh ?? windowsBridge ?? androidBridge;
+/** The same on the Mac and Linux, because both show the page in WebKit. */
+const webKitBridge = window.webkit?.messageHandlers?.koosh;
+const bridge = webKitBridge ?? windowsBridge ?? androidBridge;
 export const isApp = bridge !== undefined;
-export const isWindowsApp = windowsBridge !== undefined;
+/** Windows and Linux: there the page listens for the shortcuts that the Mac has in its menu bar. */
+export const isPC =
+  windowsBridge !== undefined ||
+  (webKitBridge !== undefined && navigator.userAgent.includes('Linux'));
 export const isPhone = android !== undefined;
 /** The apps are never online, so only the web app for iPhone can. */
 export const updatesItself: boolean = false;
 /** What to call the machine in a sentence. */
-export const DEVICE = isPhone ? 'گوشی' : isWindowsApp ? 'کامپیوتر' : 'مک';
+export const DEVICE = isPhone ? 'گوشی' : isPC ? 'کامپیوتر' : 'مک';
 
 export function loadState(): { state: AppState; damaged: boolean } {
   try {
