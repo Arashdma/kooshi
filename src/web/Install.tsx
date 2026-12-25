@@ -8,7 +8,11 @@ const isInsideAnotherApp =
   /FBAN|FBAV|Instagram|Twitter|Telegram|LinkedIn/.test(navigator.userAgent);
 
 const STEPS: { icon: LucideIcon; text: string; detail?: string }[] = [
-  { icon: Share, text: 'دکمه‌ی Share رو بزن', detail: 'پایین سافاریه. شاید زیر سه‌نقطه باشه.' },
+  {
+    icon: Share,
+    text: 'سه‌نقطه رو بزن، بعد Share',
+    detail: 'سه‌نقطه نداری؟ خود Share پایین صفحه‌ست.',
+  },
   { icon: Plus, text: 'Add to Home Screen', detail: 'اگه نیست، یه کم برو پایین‌تر.' },
   {
     icon: Smartphone,
