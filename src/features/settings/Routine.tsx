@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '../../components/Button';
-import { toPersianDigits, normalize } from '../../domain/text';
+import { NumberField } from '../../components/NumberField';
+import { toPersianDigits } from '../../domain/text';
+import { readDigits, showCard } from '../../domain/typed-number';
 import type { AppState, Profile } from '../../domain/types';
 import type { Update } from '../../app/use-app-state';
 import { MORE_QUESTIONS, QUESTIONS, type Answer } from '../onboarding/questions';
@@ -81,7 +83,7 @@ function Chip({
 /** Cards of accounts whose statements the user does not bring, so money from them is not income. */
 function OwnCards({ state, update }: { state: AppState; update: Update }) {
   const [text, setText] = useState('');
-  const card = normalize(text).replace(/\D/g, '');
+  const card = readDigits(text);
   const isReady = card.length === CARD_LENGTH && !state.ownCards.includes(card);
   return (
     <li className="py-4">
@@ -98,15 +100,14 @@ function OwnCards({ state, update }: { state: AppState; update: Update }) {
           setText('');
         }}
       >
-        <input
+        <NumberField
           dir="ltr"
-          inputMode="numeric"
-          autoComplete="off"
+          show={showCard}
           aria-label="شماره‌ی کارت خودم"
           placeholder="شماره‌ی کارت"
           value={text}
-          onChange={(event) => setText(event.target.value)}
-          className="field min-w-0 flex-1 text-center"
+          onChange={setText}
+          className="min-w-0 flex-1 text-center"
         />
         <Button type="submit" variant="outline" disabled={!isReady}>
           اضافه کن

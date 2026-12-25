@@ -67,6 +67,8 @@ flowchart LR
 6. **Knowing what is missing.** `coverage.ts` follows the running balance of each bank. Where it jumps, days are missing, and the report says which. A month is only compared with the one before (`changes.ts`) when both are there and mostly known, and half a month only with the same half.
 7. **Looking ahead.** `recurring.ts` finds what is paid every month: rent, loans, subscriptions, bills, family. Places people visit because they like to are left out, however regular they are.
 
+Whatever is typed as a number goes through `typed-number.ts` and `NumberField.tsx`: digits of any language, any separator, and words such as «۱٫۵ میلیون». Phones open their number keyboard for it.
+
 Amounts are signed integers in rial and dates are Jalali strings (`YYYY/MM/DD`) throughout.
 
 ### Marking the answers

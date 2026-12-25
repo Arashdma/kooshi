@@ -1,7 +1,9 @@
 import { Plus, X } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { CATEGORY_STYLE } from '../../components/category-style';
-import { formatMoney, parseNumber, toPersianDigits } from '../../domain/text';
+import { NumberField } from '../../components/NumberField';
+import { formatMoney } from '../../domain/text';
+import { finishAmount, readAmount, showAmount } from '../../domain/typed-number';
 import type { AppState, CategoryId, Part } from '../../domain/types';
 import { CategorySelect } from './CategorySelect';
 
@@ -12,7 +14,7 @@ export interface Draft {
   toman: string;
 }
 export const MOST_PARTS = 5;
-const rial = (toman: string) => Math.round(Math.abs(parseNumber(toman) ?? 0)) * 10;
+const rial = (toman: string) => (readAmount(toman) ?? 0) * 10;
 
 /** The parts, or null while they do not make sense yet. */
 export function partsOf(drafts: Draft[], total: number): Part[] | null {
@@ -30,7 +32,7 @@ export function partsOf(drafts: Draft[], total: number): Part[] | null {
 export const draftOf = ({ category, name, amount }: Part): Draft => ({
   category,
   name,
-  toman: toPersianDigits(String(Math.abs(amount) / 10)),
+  toman: showAmount(String(Math.round(Math.abs(amount) / 10))),
 });
 
 interface Props {
@@ -98,13 +100,13 @@ export function SplitEditor({ state, total, drafts, onChange }: Props) {
                 {rest > 0 ? formatMoney(rest) : 'بیشتر از کلش شد'}
               </p>
             ) : (
-              <input
-                className="field"
-                inputMode="numeric"
+              <NumberField
+                show={showAmount}
+                finish={finishAmount}
                 aria-label="چند تومان؟"
                 placeholder="چند تومان؟"
                 value={d.toman}
-                onChange={(event) => set(i, { toman: event.target.value })}
+                onChange={(toman) => set(i, { toman })}
               />
             )}
           </div>

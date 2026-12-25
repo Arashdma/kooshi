@@ -3,8 +3,16 @@ import type { Update } from '../../app/use-app-state';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
+import { NumberField } from '../../components/NumberField';
 import { daysInMonth } from '../../domain/dates';
-import { formatMoney, parseNumber } from '../../domain/text';
+import { formatMoney } from '../../domain/text';
+import {
+  finishAmount,
+  readAmount,
+  readDigits,
+  showAmount,
+  showDay,
+} from '../../domain/typed-number';
 import type { AppState, CategoryId, Month } from '../../domain/types';
 import { CategorySelect } from './CategorySelect';
 
@@ -20,10 +28,10 @@ export function CashDialog({ state, month, update, onClose }: Props) {
   const [day, setDay] = useState('۱');
   const [category, setCategory] = useState<CategoryId>('groceries');
   const [name, setName] = useState('');
-  const amount = Math.round(Math.abs(parseNumber(toman) ?? 0)) * 10;
+  const amount = (readAmount(toman) ?? 0) * 10;
 
   const save = () => {
-    const safeDay = Math.min(daysInMonth(month), Math.max(1, Math.round(parseNumber(day) ?? 1)));
+    const safeDay = Math.min(daysInMonth(month), Math.max(1, Number(readDigits(day))));
     const entry = {
       id: `manual-${Date.now()}`,
       date: `${month}/${String(safeDay).padStart(2, '0')}`,
@@ -52,21 +60,16 @@ export function CashDialog({ state, month, update, onClose }: Props) {
     >
       <div className="grid grid-cols-[1fr_90px] gap-3">
         <Field label={amount ? formatMoney(amount) : 'چند تومان؟'}>
-          <input
-            className="field"
-            inputMode="numeric"
+          <NumberField
             autoFocus
+            show={showAmount}
+            finish={finishAmount}
             value={toman}
-            onChange={(event) => setToman(event.target.value)}
+            onChange={setToman}
           />
         </Field>
         <Field label="روز">
-          <input
-            className="field"
-            inputMode="numeric"
-            value={day}
-            onChange={(event) => setDay(event.target.value)}
-          />
+          <NumberField show={showDay} value={day} onChange={setDay} />
         </Field>
       </div>
       <CategorySelect state={state} value={category} onChange={setCategory} />

@@ -152,6 +152,7 @@ async function closeForeignMessages() {
   await tap('Close app');
   await wait(1500);
 }
+const FIELD = 'the first field';
 /** Taps what the system shows, which is outside our page. */
 async function tap(label, holdFor = 0) {
   const [x1, y1, x2, y2] = await until(
@@ -161,7 +162,11 @@ async function tap(label, holdFor = 0) {
       shell('uiautomator dump /sdcard/ui.xml');
       const node = shell('cat /sdcard/ui.xml')
         .split('<node')
-        .find((n) => n.includes(`text="${label}"`) || n.includes(`content-desc="${label}"`));
+        .find((n) =>
+          label === FIELD
+            ? n.includes('class="android.widget.EditText"')
+            : n.includes(`text="${label}"`) || n.includes(`content-desc="${label}"`),
+        );
       return node
         ?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
         ?.slice(1)
@@ -252,6 +257,23 @@ const tests = {
       check(`${name} fits`, await ask('document.documentElement.scrollWidth <= innerWidth'));
     }
     check('it is called a phone', (await page.text()).includes('گوشی جدید'));
+  },
+  async 'brings the number keyboard, and takes what it types'() {
+    const NUMBER = 2;
+    const value = () => ask(`document.querySelector('dialog input, [role=dialog] input').value`);
+    await go(SCREENS.transactions);
+    await click('خرج نقدی');
+    await wait(1000);
+    await tap(FIELD);
+    await wait(2000);
+    const kind = shell('dumpsys input_method').match(/inputType=0x([0-9a-f]+)/)?.[1];
+    check('the kind of keyboard', parseInt(kind, 16) & 15, NUMBER);
+    shell('input text 1500000');
+    await until('Persian digits', async () => (await value()) === '۱٬۵۰۰٬۰۰۰');
+    screen('4-number-keyboard');
+    await click('بی‌خیال');
+    await wait(1000);
+    await go(SCREENS.settings);
   },
   async 'the back button goes to the report, then leaves'() {
     shell('input keyevent BACK');
