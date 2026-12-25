@@ -107,10 +107,9 @@ function Row({ entry, state, onOpen }: { entry: Entry; state: AppState; onOpen: 
     : { icon: CircleQuestionMark, color: 'var(--amber)' };
   const category = entry.known ? categoryName(entry.category, state) : '';
   const title = entry.known ? entry.name || category : 'نشناختم';
+  const share = entry.partOf ? `از ${formatMoney(entry.partOf.total)}` : '';
   const about = entry.known
-    ? title === category
-      ? ''
-      : category
+    ? [share, title === category ? '' : category].filter(Boolean).join('، ')
     : [payee.kind, payee.person].filter(Boolean).join('، ');
   // Moving money between accounts or into savings is neither earned nor spent.
   const isMoved = entry.known && (entry.category === 'transfer' || entry.category === 'savings');

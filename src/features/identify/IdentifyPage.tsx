@@ -8,6 +8,7 @@ import {
   Undo2,
   UsersRound,
   WalletCards,
+  Split,
   type LucideIcon,
 } from 'lucide-react';
 import type { PageProps } from '../../app/App';
@@ -29,6 +30,7 @@ import type {
   Override,
   UnknownEntry,
 } from '../../domain/types';
+import { EditDialog } from '../transactions/EditDialog';
 import { CategorySelect } from '../transactions/CategorySelect';
 import { SOURCE_IDS, sourceOf, SOURCES, type Source } from './deposit';
 
@@ -62,6 +64,7 @@ export function IdentifyPage({
   depositsFirst,
 }: Props) {
   const [postponed, setPostponed] = useState<string[]>([]);
+  const [isSplitting, setIsSplitting] = useState(false);
   const [mood, setMood] = useState<Mood>('idle');
   useEffect(() => {
     if (mood === 'idle') return;
@@ -150,6 +153,7 @@ export function IdentifyPage({
           entry={current}
           state={state}
           onAnswer={(label, remember) => save((s) => answer(s, current, label, remember))}
+          onSplit={() => setIsSplitting(true)}
           onLater={() =>
             setPostponed(postponed.length + 1 >= queue.length ? [] : [...postponed, current.id])
           }
@@ -190,6 +194,17 @@ export function IdentifyPage({
           )}
         </aside>
       </div>
+      {isSplitting && (
+        <EditDialog
+          key={current.id}
+          entry={current}
+          hasSiblings={false}
+          isSplitting
+          state={state}
+          update={update}
+          onClose={() => setIsSplitting(false)}
+        />
+      )}
     </>
   );
 }
@@ -199,8 +214,9 @@ interface QuestionProps {
   state: AppState;
   onAnswer: (label: Label, remember: boolean) => void;
   onLater: () => void;
+  onSplit: () => void;
 }
-function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
+function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
   const { payee, suggestion, amount, unusual } = entry;
   const [category, setCategory] = useState<CategoryId | undefined>(suggestion?.category);
   const [name, setName] = useState(suggestion?.name ?? payee.person ?? '');
@@ -348,6 +364,12 @@ function Question({ entry, state, onAnswer, onLater }: QuestionProps) {
           />
         </Field>
       </div>
+      {!isDeposit && (
+        <Button size="sm" variant="ghost" className="-ms-3 mt-2" onClick={onSplit}>
+          <Split />
+          چند تا چیز بود، تقسیمش کن
+        </Button>
+      )}
       {payee.key && (
         <div className="mt-3">
           <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />

@@ -17,11 +17,13 @@ interface Props {
   entry: Entry;
   /** Other transactions follow the same rule, so changing it is not the default. */
   hasSiblings: boolean;
+  /** Opens with the payment already in two parts. */
+  isSplitting?: boolean;
   state: AppState;
   update: Update;
   onClose: () => void;
 }
-export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props) {
+export function EditDialog({ entry, hasSiblings, isSplitting, state, update, onClose }: Props) {
   const { payee } = entry;
   const id = entry.partOf?.id ?? entry.id;
   const total = entry.partOf?.total ?? entry.amount;
@@ -40,8 +42,12 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
   const ownMonth = monthOf(entry.date);
   const months = [...new Set([ownMonth, addMonths(ownMonth, 1), entry.month])];
 
-  const [drafts, setDrafts] = useState<Draft[] | null>(
-    entry.partOf && previous?.parts ? previous.parts.map(draftOf) : null,
+  const two = (): Draft[] => [
+    { category, name, toman: '' },
+    { category: category === 'groceries' ? 'eatingOut' : 'groceries', name: '', toman: '' },
+  ];
+  const [drafts, setDrafts] = useState<Draft[] | null>(() =>
+    entry.partOf && previous?.parts ? previous.parts.map(draftOf) : isSplitting ? two() : null,
   );
   const parts = drafts && partsOf(drafts, total);
 
@@ -116,16 +122,7 @@ export function EditDialog({ entry, hasSiblings, state, update, onClose }: Props
           size="sm"
           variant="ghost"
           className="-ms-3"
-          onClick={() =>
-            setDrafts(
-              drafts
-                ? null
-                : [
-                    { category, name, toman: '' },
-                    { category: 'groceries', name: '', toman: '' },
-                  ],
-            )
-          }
+          onClick={() => setDrafts(drafts ? null : two())}
         >
           <Split />
           {drafts ? 'نه، همه‌ش یه چیز بود' : 'چند تا چیز بود، تقسیمش کن'}
