@@ -60,12 +60,17 @@ async function call(method, path, body) {
   if (value?.error) throw new Error(`${path}: ${value.message}`);
   return value;
 }
-/** On a machine that has just started, Safari may not be ready the first time. */
+/** On a machine that has just started, both the driver and Safari can take minutes to be ready. */
 async function connect() {
-  for (let left = 4; ; left--) {
-    driver = spawn('safaridriver', ['-p', '8951', '--diagnose'], { stdio: 'inherit' });
-    driver.on('exit', (code, signal) => console.log(`safaridriver ended: ${code ?? signal}`));
-    await wait(3000);
+  execFileSync('xcrun', ['simctl', 'openurl', 'booted', APP]);
+  driver = spawn('safaridriver', ['-p', '8951', '--diagnose'], { stdio: 'inherit' });
+  driver.on('exit', (code, signal) => console.log(`safaridriver ended: ${code ?? signal}`));
+  for (let left = 90; !(await fetch(`${DRIVER}/status`).catch(() => false)); left--) {
+    if (!left) throw new Error('safaridriver does not answer');
+    await wait(2000);
+  }
+  console.log('safaridriver answers');
+  for (let left = 5; ; left--) {
     try {
       ({ sessionId: session } = await call('POST', '', {
         capabilities: {
@@ -75,8 +80,8 @@ async function connect() {
       return;
     } catch (error) {
       console.log(`No Safari yet: ${error.message} ${error.cause ?? ''}`);
-      driver.kill();
       if (!left) throw error;
+      screen(`waiting-${left}`);
       await wait(10_000);
     }
   }
