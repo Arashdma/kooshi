@@ -317,7 +317,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
       )}
       {isDeposit ? (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-3">
+          <div className="mt-6 grid auto-rows-fr grid-cols-2 gap-2 lg:grid-cols-3">
             {sources.map((id) => {
               const Icon = SOURCE_ICONS[id];
               const isChosen = source === id;
@@ -327,12 +327,16 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
                   type="button"
                   aria-pressed={isChosen}
                   onClick={() => chooseSource(id)}
-                  className={`flex min-h-16 items-center gap-3.5 rounded-xl border px-4 text-start transition-colors ${isChosen ? 'border-ink bg-ink text-canvas' : 'border-line hover:bg-hover'}`}
+                  className={`flex min-h-16 items-center gap-3.5 rounded-xl border px-4 text-start transition-colors max-md:min-h-24 max-md:flex-col max-md:justify-center max-md:gap-1.5 max-md:px-1.5 max-md:py-2.5 max-md:text-center ${isChosen ? 'border-ink bg-ink text-canvas' : 'border-line hover:bg-hover'}`}
                 >
                   <Icon className="size-[22px] shrink-0" />
                   <span className="leading-snug">
-                    <span className="block font-semibold">{SOURCES[id].label}</span>
-                    <span className="block text-sm opacity-60">{SOURCES[id].effect}</span>
+                    <span className="block font-semibold max-md:text-[15px]">
+                      {SOURCES[id].label}
+                    </span>
+                    <span className="block text-sm opacity-60 max-md:text-xs">
+                      {SOURCES[id].effect}
+                    </span>
                   </span>
                 </button>
               );
@@ -379,9 +383,10 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
           <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />
         </div>
       )}
-      {/* On a phone the answer is long, so the button comes along once something is chosen. */}
+      {/* On a phone the answer is long, so the button comes along once something is chosen. It reaches
+          behind the bottom bar, or the rest of the answer shows between the two. */}
       <div
-        className={`mt-5 flex gap-2 ${category ? 'max-md:sticky max-md:bottom-24 max-md:z-10 max-md:-mx-5 max-md:bg-linear-to-t max-md:from-surface max-md:from-70% max-md:to-transparent max-md:px-5 max-md:pt-8 max-md:pb-6' : ''}`}
+        className={`mt-5 flex gap-2 ${category ? 'max-md:sticky max-md:bottom-14 max-md:z-10 max-md:-mx-5 max-md:bg-linear-to-t max-md:from-surface max-md:from-70% max-md:to-transparent max-md:px-5 max-md:pt-8 max-md:pb-16' : ''}`}
       >
         <Button size="lg" className="max-md:flex-1" disabled={!category} onClick={submit}>
           همینه
