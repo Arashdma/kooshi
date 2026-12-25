@@ -17,7 +17,7 @@ import { Onboarding } from '../features/onboarding/Onboarding';
 import { ReportPage } from '../features/report/ReportPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
-import { exportBackup, isWindowsApp, reportToMenu } from '../platform/storage';
+import { exportBackup, FILE_TYPES, isWindowsApp, reportToMenu } from '../platform/storage';
 import { BackupReminder, dayFromNow, isBackupDue } from './BackupReminder';
 import { FileDrop } from './FileDrop';
 import { importFiles, isBackup, type Notice } from './import-files';
@@ -205,7 +205,7 @@ export function App() {
       <input
         ref={fileInput}
         type="file"
-        accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,.html,.xml,.kooshi,.json"
+        accept={FILE_TYPES}
         multiple
         hidden
         onChange={(event) => {
@@ -262,7 +262,7 @@ export function App() {
         onView={show}
         onAddFile={pickFile}
       />
-      <main className="min-w-0 flex-1 p-4 pb-36 md:px-8 md:pt-9 md:pb-16">
+      <main className="min-w-0 flex-1 p-4 pb-[calc(144px+var(--safe-bottom))] md:px-8 md:pt-9 md:pb-16">
         <div className="mx-auto max-w-[1080px]">
           {state.demo && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line py-2 ps-5 pe-2">

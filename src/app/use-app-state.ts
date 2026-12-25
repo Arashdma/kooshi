@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../components/Toast';
 import type { AppState } from '../domain/types';
 import { loadState, saveState } from '../platform/storage';
@@ -15,6 +15,14 @@ export function useAppState() {
   const latest = useRef(state);
   const showToast = useToast();
 
+  const warn = useCallback(() => showToast('ذخیره نشد. یه نسخه‌ی پشتیبان بگیر.'), [showToast]);
+  useEffect(() => {
+    window.onKooshiSaveFailed = warn;
+    return () => {
+      delete window.onKooshiSaveFailed;
+    };
+  }, [warn]);
+
   const commit = useCallback(
     (next: AppState) => {
       latest.current = next;
@@ -22,10 +30,10 @@ export function useAppState() {
       try {
         saveState(next);
       } catch {
-        showToast('ذخیره نشد. یه نسخه‌ی پشتیبان بگیر.');
+        warn();
       }
     },
-    [showToast],
+    [warn],
   );
   const update = useCallback<Update>(
     (change, message) => {

@@ -205,9 +205,10 @@ p {
   fill: currentColor;
 }
 /* Without the script both systems are shown. */
-[data-system='mac'] :is(.for-windows, .for-android, .not-mac),
-[data-system='windows'] :is(.for-mac, .for-android, .not-windows),
-[data-system='android'] :is(.for-mac, .for-windows, .not-android) {
+[data-system='mac'] :is(.for-windows, .for-android, .for-iphone, .not-mac),
+[data-system='windows'] :is(.for-mac, .for-android, .for-iphone, .not-windows),
+[data-system='android'] :is(.for-mac, .for-windows, .for-iphone, .not-android),
+[data-system='iphone'] :is(.for-mac, .for-windows, .for-android, .not-iphone) {
   display: none;
 }
 .other {
@@ -881,7 +882,7 @@ footer a {
   .cards ol {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Three names always fit, also on a narrow phone and before the font arrives. */
+  /* Four names always fit, also on a narrow phone and before the font arrives. */
   .systems:not([hidden]) {
     display: flex;
   }

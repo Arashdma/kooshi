@@ -29,12 +29,17 @@ declare global {
     /** Set by the page. The apps call it when a backup was really written. */
     onKooshiBackup?: () => void;
     onKooshiLock?: (isLocked: boolean) => void;
+    /** Set by the page. For storage that finds out later that it could not save. */
+    onKooshiSaveFailed?: () => void;
     /** Set by the page. False when there is nothing to go back to. */
     goBackInKooshi?: () => boolean;
     /** Saved state, injected by the apps before the page loads. */
     __KOOSH__?: unknown;
   }
 }
+
+/** What the user may choose from. */
+export const FILE_TYPES: string = '.pdf,.xlsx,.xls,.csv,.tsv,.txt,.html,.xml,.kooshi,.json';
 
 const STORAGE_KEY = 'koosh';
 const windowsBridge = window.chrome?.webview;
@@ -45,9 +50,11 @@ const androidBridge: NativeBridge | undefined = android && {
 const bridge = window.webkit?.messageHandlers?.koosh ?? windowsBridge ?? androidBridge;
 export const isApp = bridge !== undefined;
 export const isWindowsApp = windowsBridge !== undefined;
-export const isAndroidApp = android !== undefined;
+export const isPhone = android !== undefined;
+/** The apps are never online, so only the web app for iPhone can. */
+export const updatesItself: boolean = false;
 /** What to call the machine in a sentence. */
-export const DEVICE = isAndroidApp ? 'گوشی' : isWindowsApp ? 'کامپیوتر' : 'مک';
+export const DEVICE = isPhone ? 'گوشی' : isWindowsApp ? 'کامپیوتر' : 'مک';
 
 export function loadState(): { state: AppState; damaged: boolean } {
   try {
@@ -72,7 +79,7 @@ export function saveState(state: AppState): void {
   else localStorage.setItem(STORAGE_KEY, data);
 }
 
-export function exportBackup(state: AppState): void {
+export function exportBackup(state: AppState): void | Promise<void> {
   const name = `kooshi-backup-${new Date().toISOString().slice(0, 10)}.kooshi`;
   const data = JSON.stringify(state, null, 1);
   if (bridge) return bridge.postMessage({ type: 'export', name, data });

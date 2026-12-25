@@ -11,7 +11,18 @@ const chooseSystem = (name) => {
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.choose === name));
 };
 const agent = navigator.userAgent;
-chooseSystem(/Android/.test(agent) ? 'android' : /Windows/.test(agent) ? 'windows' : 'mac');
+// An iPad calls itself a Mac, but no Mac has a touch screen.
+const isApplePhone =
+  /iPhone|iPad|iPod/.test(agent) || (/Mac/.test(agent) && navigator.maxTouchPoints > 1);
+chooseSystem(
+  isApplePhone
+    ? 'iphone'
+    : /Android/.test(agent)
+      ? 'android'
+      : /Windows/.test(agent)
+        ? 'windows'
+        : 'mac',
+);
 document.querySelectorAll('.systems, .other').forEach((element) => (element.hidden = false));
 document
   .querySelectorAll('[data-choose]')

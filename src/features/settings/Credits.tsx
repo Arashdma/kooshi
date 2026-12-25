@@ -3,6 +3,7 @@ import { Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Kooshi } from '../../components/Kooshi';
 import { toPersianDigits } from '../../domain/text';
+import { updatesItself } from '../../platform/storage';
 import { LINKS } from './links';
 
 const THANKS = [
@@ -89,14 +90,18 @@ export function Credits() {
       </p>
       <p className="mt-2 text-sm text-muted">
         نسخه‌ی {toPersianDigits(__VERSION__)}،{' '}
-        <a
-          href={LINKS.releases}
-          target="_blank"
-          rel="noreferrer"
-          className="underline decoration-line-strong underline-offset-4 hover:text-ink"
-        >
-          تازه‌ترش اومده؟
-        </a>{' '}
+        {updatesItself ? (
+          'خودش تازه می‌شه.'
+        ) : (
+          <a
+            href={LINKS.releases}
+            target="_blank"
+            rel="noreferrer"
+            className="underline decoration-line-strong underline-offset-4 hover:text-ink"
+          >
+            تازه‌ترش اومده؟
+          </a>
+        )}{' '}
         <a
           href={LINKS.guide}
           target="_blank"

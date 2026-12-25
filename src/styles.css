@@ -19,6 +19,8 @@
   --attention: #ffb92e;
   --danger: #ff8d85;
   --shadow-overlay: 0 24px 60px -16px #000c;
+  /* The line at the bottom of an iPhone without a button. */
+  --safe-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 14px);
 }
 
 @theme inline {
@@ -118,6 +120,10 @@
     border-radius: 12px;
     background: var(--surface);
     padding-inline: 12px;
+    /* An iPhone zooms in on anything smaller. */
+    @media (width < 48rem) {
+      font-size: 16px;
+    }
   }
   .answer {
     width: 100%;

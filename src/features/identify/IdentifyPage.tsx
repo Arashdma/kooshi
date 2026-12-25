@@ -386,7 +386,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
       {/* On a phone the answer is long, so the button comes along once something is chosen. It reaches
           behind the bottom bar, or the rest of the answer shows between the two. */}
       <div
-        className={`mt-5 flex gap-2 ${category ? 'max-md:sticky max-md:bottom-14 max-md:z-10 max-md:-mx-5 max-md:bg-linear-to-t max-md:from-surface max-md:from-70% max-md:to-transparent max-md:px-5 max-md:pt-8 max-md:pb-16' : ''}`}
+        className={`mt-5 flex gap-2 ${category ? 'max-md:sticky max-md:bottom-[calc(56px+var(--safe-bottom))] max-md:z-10 max-md:-mx-5 max-md:bg-linear-to-t max-md:from-surface max-md:from-70% max-md:to-transparent max-md:px-5 max-md:pt-8 max-md:pb-16' : ''}`}
       >
         <Button size="lg" className="max-md:flex-1" disabled={!category} onClick={submit}>
           همینه

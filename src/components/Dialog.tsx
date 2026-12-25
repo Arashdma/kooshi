@@ -47,7 +47,7 @@ export function Dialog({ title, description, footer, children, onClose }: Props)
       >
         <span className="h-1 w-10 rounded-full bg-line-strong" />
       </div>
-      <div className="p-6 max-md:pt-1">
+      <div className="p-6 max-md:pt-1 max-md:pb-[calc(24px+var(--safe-bottom))]">
         <h2 id="dialog-title" className="text-xl font-bold">
           {title}
         </h2>

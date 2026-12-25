@@ -11,7 +11,7 @@ import {
 import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
 import { formatNumber } from '../domain/text';
-import { isAndroidApp } from '../platform/storage';
+import { isPhone } from '../platform/storage';
 
 export type View = 'report' | 'ahead' | 'income' | 'identify' | 'transactions' | 'settings';
 /** `short` is for the bar at the bottom of a phone. */
@@ -55,12 +55,12 @@ export function Sidebar({ view, unknownCount, isReading, onView, onAddFile }: Pr
   );
   return (
     <aside
-      className={`flex shrink-0 items-center justify-between gap-4 border-line p-4 md:sticky md:top-0 md:h-screen md:w-60 md:flex-col md:items-stretch md:justify-start md:border-e md:pt-9 md:pb-5 ${isAndroidApp ? '' : 'pt-9'}`}
+      className={`flex shrink-0 items-center justify-between gap-4 border-line p-4 md:sticky md:top-0 md:h-screen md:w-60 md:flex-col md:items-stretch md:justify-start md:border-e md:pt-9 md:pb-5 ${isPhone ? '' : 'pt-9'}`}
     >
       <h1 className="md:px-3">
         <Logo />
       </h1>
-      <nav className="bottom-bar fixed inset-x-3 bottom-3 z-30 flex items-center rounded-[26px] px-1.5 py-1 md:static md:flex-col md:items-stretch md:gap-1 md:rounded-none md:p-0">
+      <nav className="bottom-bar fixed inset-x-3 bottom-[calc(12px+var(--safe-bottom))] z-30 flex items-center rounded-[26px] px-1.5 py-1 md:static md:flex-col md:items-stretch md:gap-1 md:rounded-none md:p-0">
         {VIEWS.slice(0, 3).map(tab)}
         <button
           type="button"
