@@ -373,7 +373,7 @@ function Question({ entry, state, onAnswer, onLater, onSplit }: QuestionProps) {
         </Field>
       </div>
       {!isDeposit && (
-        <Button size="sm" variant="ghost" className="-ms-3 mt-2" onClick={onSplit}>
+        <Button variant="outline" className="mt-3" onClick={onSplit}>
           <Split />
           چند تا چیز بود، تقسیمش کن
         </Button>

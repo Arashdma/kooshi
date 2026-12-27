@@ -182,13 +182,15 @@ describe('suggestions', () => {
   });
   test('regular transfers follow the answer about who gets them', () => {
     const sent = cardTransfer('1405/10/12', 5_000_000);
-    const guess = (sendsTo: 'family' | 'savings' | 'nobody') =>
+    const guess = (sendsTo: 'family' | 'savings' | 'both' | 'nobody') =>
       suggestion(run([sent], { profile: { sendsTo } })[0])?.category;
     expect([guess('family'), guess('savings'), guess('nobody')]).toEqual([
       'family',
       'savings',
       undefined,
     ]);
+    // With a name it is a person.
+    expect(guess('both')).toBe('family');
   });
   test('a withdrawal by the bank is an instalment only for people who have them', () => {
     const taken = transaction('1405/10/12', -6_000_000, 'برداشت');
@@ -199,16 +201,20 @@ describe('suggestions', () => {
   });
   test('small deposits are a share of the bill unless customers or an employer pay', () => {
     const received = transaction('1405/10/12', 900_000, 'واریز');
-    const guess = (paidBy?: 'friends' | 'customers' | 'employer') =>
+    const guess = (paidBy?: 'friends' | 'customers' | 'both' | 'employer') =>
       suggestion(run([received], { profile: { paidBy } })[0])?.category;
     expect([guess(), guess('friends')]).toEqual(['eatingOut', 'eatingOut']);
     expect([guess('customers'), guess('employer')]).toEqual(['income', 'income']);
+    expect(guess('both')).toBe('eatingOut');
+    const large = transaction('1405/10/12', 9_000_000, 'واریز');
+    expect(suggestion(run([large], { profile: { paidBy: 'both' } })[0])?.category).toBe('income');
   });
 });
 
 test('a salary at the end of the month counts for the next, unless it is paid at the start', () => {
   const salary = transaction('1405/09/28', 90_000_000, 'واریز حقوق');
-  const month = (paidAt?: 'end' | 'start') => run([salary], { profile: { paidAt } })[0].month;
+  const month = (paidAt?: 'end' | 'start' | 'never') =>
+    run([salary], { profile: { paidAt } })[0].month;
   expect([month(), month('end'), month('start')]).toEqual(['1405/10', '1405/10', '1405/09']);
 });
 

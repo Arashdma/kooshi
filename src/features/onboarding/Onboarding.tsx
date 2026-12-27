@@ -200,15 +200,20 @@ export function Onboarding({
                 آره، کوش؟
               </AnswerButton>
             )}
-            {question?.answers.map((a) => (
-              <AnswerButton
-                key={a.text}
-                disabled={isEating}
-                onClick={(e) => eat(e, a.reply, () => answer(a))}
-              >
-                {a.text}
-              </AnswerButton>
-            ))}
+            {question && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {question.answers.map((a) => (
+                  <div key={a.text} className={a.isShort ? '' : 'col-span-2'}>
+                    <AnswerButton
+                      disabled={isEating}
+                      onClick={(e) => eat(e, a.reply, () => answer(a))}
+                    >
+                      {a.text}
+                    </AnswerButton>
+                  </div>
+                ))}
+              </div>
+            )}
             {isOnFile && (
               <>
                 {error && <p className="text-center font-medium">{error}</p>}

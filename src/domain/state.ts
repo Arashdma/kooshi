@@ -155,12 +155,12 @@ function readManual(value: unknown): ManualEntry | null {
   };
 }
 const readProfile = (raw: Raw): Profile => ({
-  living: oneOf(raw.living, ['family', 'rent', 'own']),
-  paidAt: oneOf(raw.paidAt, ['end', 'start', 'varies']),
+  living: oneOf(raw.living, ['family', 'rent', 'own', 'other']),
+  paidAt: oneOf(raw.paidAt, ['end', 'start', 'varies', 'never']),
   instalments: oneOf(raw.instalments, ['some', 'none']),
-  sendsTo: oneOf(raw.sendsTo, ['family', 'savings', 'nobody']),
-  paidBy: oneOf(raw.paidBy, ['friends', 'customers', 'employer']),
-  onTheWay: oneOf(raw.onTheWay, ['groceries', 'eatingOut', 'nothing']),
+  sendsTo: oneOf(raw.sendsTo, ['family', 'savings', 'both', 'nobody']),
+  paidBy: oneOf(raw.paidBy, ['friends', 'customers', 'both', 'employer']),
+  onTheWay: oneOf(raw.onTheWay, ['groceries', 'eatingOut', 'both', 'nothing']),
   rentAt: oneOf(raw.rentAt, ['turn', 'middle']),
   otherIncome: oneOf(raw.otherIncome, ['fixed', 'none']),
   cash: oneOf(raw.cash, ['written', 'spent']),

@@ -89,7 +89,10 @@ export function identify(state: Rules): Entry[] {
       override?.month ??
       defaultMonth(
         transaction,
-        !!rule?.forNextMonth || (answer?.category === 'income' && state.profile.paidAt !== 'start'),
+        !!rule?.forNextMonth ||
+          (answer?.category === 'income' &&
+            state.profile.paidAt !== 'start' &&
+            state.profile.paidAt !== 'never'),
       );
     if (override?.parts && isWholeOf(override.parts, transaction))
       return override.parts.map((part, i) => ({
@@ -404,8 +407,10 @@ function suggestDeposit(entry: UnknownEntry, sameDay: Entry[], { paidBy }: Profi
       name: `برگشت پول ${refunded.name}`.trim(),
       reason: 'نزدیک به خرید همان روز',
     };
-  if (paidBy === 'customers') return { category: 'income', name: 'مشتری', reason: '' };
-  return entry.amount < 2 * MILLION_TOMAN && paidBy !== 'employer'
+  const isSmall = entry.amount < 2 * MILLION_TOMAN;
+  if (paidBy === 'customers' || (paidBy === 'both' && !isSmall))
+    return { category: 'income', name: 'مشتری', reason: '' };
+  return isSmall && paidBy !== 'employer'
     ? { category: 'eatingOut', name: 'دُنگ دوستان', reason: 'از خرج رستوران کم می‌شود' }
     : { category: 'income', reason: '' };
 }
@@ -462,7 +467,8 @@ function suggestRegular(
 ): Suggestion | undefined {
   if (-amount < MILLION_TOMAN) return undefined;
   if (payee.key.startsWith('card:') || payee.key.startsWith('iban:')) {
-    if (sendsTo === 'family') return { category: 'family', reason: 'گفتی به خانواده پول می‌زنی' };
+    if (sendsTo === 'family' || (sendsTo === 'both' && payee.person))
+      return { category: 'family', reason: 'گفتی به خانواده پول می‌زنی' };
     if (sendsTo === 'savings')
       return { category: 'savings', name: 'پس‌انداز', reason: 'گفتی پس‌انداز می‌کنی' };
   }
@@ -487,9 +493,13 @@ export function suggestByRoutine(
     const isLunch = hour >= 12 && hour < 15 && size < MILLION_TOMAN && weekdayIndex(entry.date) < 5;
     if (lunch === 'out' && isLunch)
       return { category: 'eatingOut', name: 'ناهار', reason: 'وقت ناهار' };
-    if ((onTheWay === 'groceries' || onTheWay === 'eatingOut') && weekdayIndex(entry.date) < 5) {
+    if (onTheWay && onTheWay !== 'nothing' && weekdayIndex(entry.date) < 5) {
       if (hour >= 16 && hour < 20.5 && size < 2 * MILLION_TOMAN)
-        return { category: onTheWay, reason: 'سر راه خونه' };
+        return {
+          // People who do both mostly shop first and eat later.
+          category: onTheWay === 'both' ? (hour < 19 ? 'groceries' : 'eatingOut') : onTheWay,
+          reason: 'سر راه خونه',
+        };
       if (isLunch && lunch !== 'brought') return { category: 'eatingOut', reason: 'وقت ناهار' };
     }
     if (hour >= 20.5 || hour < 3) return { category: 'eatingOut', reason: 'آخر شب' };

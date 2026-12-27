@@ -5,6 +5,8 @@ export interface Answer {
   /** What Kooshi says after eating the answer. */
   reply: string;
   profile: Profile;
+  /** Two of these share a line, so four answers take no more room than three. */
+  isShort?: true;
 }
 interface Question {
   text: string;
@@ -19,7 +21,8 @@ export const QUESTIONS: Question[] = [
     answers: [
       { text: 'خونه‌ی مامان‌اینا', reply: 'غذای مامان، مفتی!', profile: { living: 'family' } },
       { text: 'مستأجرم', reply: 'دهن صاحب‌خونه سرویس!', profile: { living: 'rent' } },
-      { text: 'خونه‌ی خودم', reply: 'منم راه می‌دی؟', profile: { living: 'own' } },
+      { text: 'خونه‌ی خودم', reply: 'منم راه می‌دی؟', profile: { living: 'own' }, isShort: true },
+      { text: 'هیچ‌کدوم', reply: 'مرموز! خوشم اومد.', profile: { living: 'other' }, isShort: true },
     ],
   },
   {
@@ -27,7 +30,18 @@ export const QUESTIONS: Question[] = [
     answers: [
       { text: 'آخر ماه', reply: 'پس مال ماه بعده.', profile: { paidAt: 'end' } },
       { text: 'اول ماه', reply: 'چه زودم می‌ره!', profile: { paidAt: 'start' } },
-      { text: 'معلوم نیست!', reply: 'هیجان دوست داری.', profile: { paidAt: 'varies' } },
+      {
+        text: 'معلوم نیست!',
+        reply: 'هیجان دوست داری.',
+        profile: { paidAt: 'varies' },
+        isShort: true,
+      },
+      {
+        text: 'حقوق ندارم',
+        reply: 'پس بریم سراغ خرجا.',
+        profile: { paidAt: 'never' },
+        isShort: true,
+      },
     ],
   },
   {
@@ -43,7 +57,8 @@ export const QUESTIONS: Question[] = [
     answers: [
       { text: 'خانواده', reply: 'چه آدم حسابی‌ای!', profile: { sendsTo: 'family' } },
       { text: 'پس‌انداز خودم', reply: 'چه اراده‌ای!', profile: { sendsTo: 'savings' } },
-      { text: 'هیچ‌کس', reply: 'حتی به من؟', profile: { sendsTo: 'nobody' } },
+      { text: 'هر دو', reply: 'برای من چی می‌مونه؟', profile: { sendsTo: 'both' }, isShort: true },
+      { text: 'هیچ‌کدوم', reply: 'حتی به من؟', profile: { sendsTo: 'nobody' }, isShort: true },
     ],
   },
   {
@@ -51,7 +66,13 @@ export const QUESTIONS: Question[] = [
     answers: [
       { text: 'رفیقام، دُنگشون رو', reply: 'بالاخره دادن؟', profile: { paidBy: 'friends' } },
       { text: 'مشتری‌هام', reply: 'رئیس خودتی پس!', profile: { paidBy: 'customers' } },
-      { text: 'فقط حقوقمه', reply: 'همونم خوبه.', profile: { paidBy: 'employer' } },
+      { text: 'هر دو', reply: 'چه پرطرفدار!', profile: { paidBy: 'both' }, isShort: true },
+      {
+        text: 'هیچ‌کدوم',
+        reply: 'خودم هواتو دارم.',
+        profile: { paidBy: 'employer' },
+        isShort: true,
+      },
     ],
   },
   {
@@ -59,7 +80,13 @@ export const QUESTIONS: Question[] = [
     answers: [
       { text: 'نون و ماست و اینا', reply: 'ماستش پرچرب باشه.', profile: { onTheWay: 'groceries' } },
       { text: 'یه چیزی می‌خورم', reply: 'تنها تنها؟', profile: { onTheWay: 'eatingOut' } },
-      { text: 'هیچی، مستقیم خونه', reply: 'منم گشنه موندم.', profile: { onTheWay: 'nothing' } },
+      { text: 'هر دو', reply: 'نوش جونت!', profile: { onTheWay: 'both' }, isShort: true },
+      {
+        text: 'هیچ‌کدوم',
+        reply: 'منم گشنه موندم.',
+        profile: { onTheWay: 'nothing' },
+        isShort: true,
+      },
     ],
   },
 ];

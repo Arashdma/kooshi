@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Split } from 'lucide-react';
 import type { Update } from '../../app/use-app-state';
 import { Button } from '../../components/Button';
@@ -11,7 +11,8 @@ import { isLearnable, withRule } from '../../domain/identify';
 import { formatMoney } from '../../domain/text';
 import type { AppState, CategoryId, Entry, Override, Part } from '../../domain/types';
 import { CategorySelect } from './CategorySelect';
-import { draftOf, partsOf, SplitEditor, type Draft } from './SplitEditor';
+import { draftsOf, partsOf, type Draft } from './split';
+import { SplitEditor } from './SplitEditor';
 
 interface Props {
   entry: Entry;
@@ -47,7 +48,7 @@ export function EditDialog({ entry, hasSiblings, isSplitting, state, update, onC
     { category: category === 'groceries' ? 'eatingOut' : 'groceries', name: '', toman: '' },
   ];
   const [drafts, setDrafts] = useState<Draft[] | null>(() =>
-    entry.partOf && previous?.parts ? previous.parts.map(draftOf) : isSplitting ? two() : null,
+    entry.partOf && previous?.parts ? draftsOf(previous.parts) : isSplitting ? two() : null,
   );
   const parts = drafts && partsOf(drafts, total);
 
@@ -103,6 +104,17 @@ export function EditDialog({ entry, hasSiblings, isSplitting, state, update, onC
         </>
       }
     >
+      {!entry.manual && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1">
+          <Choice isOn={!drafts} onClick={() => setDrafts(null)}>
+            یه چیز بود
+          </Choice>
+          <Choice isOn={!!drafts} onClick={() => drafts || setDrafts(two())}>
+            <Split className="size-4" />
+            تقسیمش کن
+          </Choice>
+        </div>
+      )}
       {drafts ? (
         <SplitEditor state={state} total={total} drafts={drafts} onChange={setDrafts} />
       ) : (
@@ -117,17 +129,6 @@ export function EditDialog({ entry, hasSiblings, isSplitting, state, update, onC
           </Field>
         </>
       )}
-      {!entry.manual && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="-ms-3"
-          onClick={() => setDrafts(drafts ? null : two())}
-        >
-          <Split />
-          {drafts ? 'نه، همه‌ش یه چیز بود' : 'چند تا چیز بود، تقسیمش کن'}
-        </Button>
-      )}
       <div>
         <p className="mb-1 text-sm text-muted">مال کدوم ماهه؟</p>
         <Select
@@ -141,5 +142,19 @@ export function EditDialog({ entry, hasSiblings, isSplitting, state, update, onC
         <Checkbox label="دفعه‌ی بعد خودت بشناس" checked={remember} onChange={setRemember} />
       )}
     </Dialog>
+  );
+}
+
+function Choice(props: { isOn: boolean; onClick: () => void; children: ReactNode }) {
+  const { isOn, onClick, children } = props;
+  return (
+    <button
+      type="button"
+      aria-pressed={isOn}
+      onClick={onClick}
+      className={`flex min-h-10 items-center justify-center gap-2 rounded-lg transition-colors ${isOn ? 'bg-ink font-semibold text-canvas' : 'text-muted hover:text-ink'}`}
+    >
+      {children}
+    </button>
   );
 }

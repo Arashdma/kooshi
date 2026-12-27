@@ -68,16 +68,16 @@ export interface ManualEntry extends Label {
 
 /** Answers from onboarding that help guess what a transaction was. */
 export interface Profile {
-  living?: 'family' | 'rent' | 'own';
+  living?: 'family' | 'rent' | 'own' | 'other';
   /** When the salary arrives. At the end of a month it counts for the next one. */
-  paidAt?: 'end' | 'start' | 'varies';
+  paidAt?: 'end' | 'start' | 'varies' | 'never';
   instalments?: 'some' | 'none';
   /** Who gets a monthly transfer. */
-  sendsTo?: 'family' | 'savings' | 'nobody';
+  sendsTo?: 'family' | 'savings' | 'both' | 'nobody';
   /** Who small deposits usually come from. */
-  paidBy?: 'friends' | 'customers' | 'employer';
+  paidBy?: 'friends' | 'customers' | 'both' | 'employer';
   /** Bought on the way home from work. */
-  onTheWay?: 'groceries' | 'eatingOut' | 'nothing';
+  onTheWay?: 'groceries' | 'eatingOut' | 'both' | 'nothing';
   rentAt?: 'turn' | 'middle';
   /** Another payment that comes every month and is always the same size. */
   otherIncome?: 'fixed' | 'none';
