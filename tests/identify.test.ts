@@ -400,3 +400,32 @@ test('the place that settles the most money is asked about first', () => {
   const unknown = run([...often, once]).filter((e) => !e.known);
   expect(unknown.sort(byImportance(unknown))[0].payee.code).toBe('90000001');
 });
+
+describe('the wording of banks that were added later', () => {
+  const read = (text: string, toman: number) => {
+    const [entry] = run([transaction('1405/09/05', toman, text, { bank: 'رفاه' })]);
+    return [entry.payee.kind, entry.payee.code, entry.payee.person];
+  };
+  test('a transfer together with its fee is a transfer', () =>
+    expect(read('انتقال وجه به ش·ک6037990000000002وکارمزدش·پ001', -10_000)).toEqual([
+      'کارت‌به‌کارت',
+      '6037990000000002',
+      undefined,
+    ]));
+  test('a card or an IBAN in place of the name is not a name', () =>
+    expect(read('کارت به کارت نمونه بنام: 6037990000000002', 10_000)).toEqual([
+      'واریز کارت‌به‌کارت',
+      '6037990000000002',
+      undefined,
+    ]));
+  test('names the other side of a transfer between banks', () => {
+    const end = 'با شماره شبای IR990120000000000000000009 وشرح نمونه';
+    const [out, back] = [
+      read(`برداشت برای دستور پرداخت به مقصد بانک نمونه وذینفع سارا نمونه و${end}`, -10_000),
+      read(`واریز برای دستور پرداخت به درخواست سارا نمونه ${end}`, 10_000),
+    ];
+    expect([out[2], back[2]]).toEqual(['سارا نمونه', 'سارا نمونه']);
+  });
+  test('a large deposit that names a fee is not a fee', () =>
+    expect(run([transaction('1405/09/05', 4_000_000, 'کارمزد ابطال ضمانت')])[0].known).toBe(false));
+});

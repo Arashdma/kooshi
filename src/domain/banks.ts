@@ -71,6 +71,15 @@ export const isSameBank = (a: string, b: string) =>
 export const isBankName = (name: string) =>
   name === 'بلو' || name === 'بانکینو' || NAMES.includes(name);
 
+/** Files without the bank's name: headings that only this bank uses together. */
+const HEADINGS: [string, string[]][] = [
+  ['ملت', ['کد حسابگری', 'مبلغ گردش بدهکار', 'مبلغ گردش بستانکار']],
+  ['تجارت', ['شناسه پرداخت اول', 'شناسه پرداخت دوم', 'شرح عملیات']],
+  ['رفاه', ['چک/فیش', 'توضیحات کاربر', 'شرح تراکنش']],
+  ['رسالت', ['شماره قبض', 'شماره چک', 'توضیحات', 'یادداشت', 'شعبه', 'ساعت']],
+  ['ملی', ['کد شعبه', 'نوع تراکنش', 'شماره سند', 'شرح2']],
+];
+
 /** `top` is the text above the table and its headings. Empty when the bank is unknown. */
 export function bankName(account: string, top: string): string {
   // Blu accounts live in Saman's 0611828 range.
@@ -87,6 +96,8 @@ export function bankName(account: string, top: string): string {
   if (middleEast.every((heading) => top.includes(heading))) return 'خاورمیانه';
   const melli = ['زمان', 'شعبه', 'نوع', 'شماره پیگیری', 'شرح', 'توضیحات', 'مانده', 'کد ملی'];
   if (melli.every((heading) => top.includes(heading))) return 'ملی';
+  for (const [name, headings] of HEADINGS)
+    if (headings.every((heading) => top.includes(heading))) return name;
   const named = top.match(new RegExp(`بانک (?:قرض الحسنه )?(${NAMES.join('|')})(?= |$)`));
   return named?.[1] ?? '';
 }

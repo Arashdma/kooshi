@@ -117,7 +117,7 @@ The shell blocks every network request of the web view, the page's Content Secur
 
 ## Adding a bank
 
-Columns are found by their headings, so many statements already work. Tested with real files: Saman and Blu (PDF), Melli, Bankino and Middle East Bank (PDF and Excel) and Pasargad (CSV). Mellat, Day and Saderat layouts are tested only with invented ones. If yours does not work:
+Columns are found by their headings, and in a file without headings by the balances, so many statements already work. Tested with real files: Saman and Blu (PDF), Melli, Bankino and Middle East Bank (PDF and Excel) Pasargad (CSV), Mellat (PDF, CSV and web page), Resalat, Tejarat and Shahr (PDF, Excel and CSV) and Refah (PDF and Excel). Day and Saderat layouts are tested only with invented ones. If yours does not work:
 
 1. Add its headings to `HEADERS` in `src/domain/statement.ts`.
 2. Add its descriptions to `src/domain/payee.ts`.

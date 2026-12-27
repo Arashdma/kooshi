@@ -1,6 +1,7 @@
 /** Reads bank statements. Input is positioned text (PDF) or a table; output is a list of transactions. */
-import { bankName, isBankName } from './banks';
+import { bankName, cardBank, isBankName } from './banks';
 import { readDate, readTime } from './dates';
+import { payingCard } from './payee';
 import type { Table } from './spreadsheet';
 import type { Transaction } from './types';
 import { normalize, parseNumber } from './text';
@@ -54,7 +55,7 @@ const HEADERS: [Column, RegExp][] = [
   ['date', /^تاریخ|^(transaction )?date/i],
   ['type', /^(نوع|ماهیت)|^بد ?\/ ?بس|^type/i],
   ['document', /^(شماره )?(سند|پیگیری|سریال)|^شماره فیش|^شناسه (سند|تراکنش)/],
-  ['cheque', /شماره (برگه|چک)/],
+  ['cheque', /شماره (برگه|چک)|^چک/],
   ['reference', /^شناسه|^شماره (مرجع|ارجاع)|^کد (پیگیری|رهگیری|مرجع|ارجاع)/],
   ['party', /واریز ?کننده|ذی ?نفع|^(نام )?(طرف|گیرنده|فرستنده)/],
   ['branch', /^((کد|نام) )?شعبه/],
@@ -228,7 +229,7 @@ function readPages(pages: PositionedText[][], fileName: string, reach: number, r
 function findHeader(items: Placed[], reach: number) {
   for (const anchor of items.filter(isDateHeading)) {
     const line = items.filter(
-      (i) => Math.abs(i.y - anchor.y) < reach && !/\d/.test(normalize(i.text)),
+      (i) => Math.abs(i.y - anchor.y) < reach && /^[^\d]*[^\d\s]\d?$/.test(normalize(i.text)),
     );
     const cells = stackLines(line);
     const names = headerColumns(cells.map((cell) => cell.text));
@@ -329,10 +330,27 @@ function readRows(items: Placed[], columns: HeaderCell[], read: PageReader): Cel
     const result: Cells = {};
     // By text column, then top to bottom, then right to left.
     row.cells.sort((a, b) => a.heading - b.heading || a.y - b.y || b.x - a.x);
-    for (const { column, text } of row.cells)
+    for (const { column, text } of leftToRight(row.cells))
       if (column) result[column] = result[column] ? `${result[column]} ${text}` : text;
     return result;
   });
+}
+
+/** Pieces of a number or an IBAN on one line run from left to right, also between Persian words. */
+function leftToRight<T extends Placed & { column: Column | null }>(cells: T[]): T[] {
+  const runs: T[][] = [];
+  for (const cell of cells) {
+    const run = runs.at(-1);
+    const isSameRun =
+      run &&
+      run[0].column === cell.column &&
+      Math.abs(run[0].y - cell.y) < 1 &&
+      !hasPersian(run[0].text) &&
+      !hasPersian(cell.text);
+    if (isSameRun) run.unshift(cell);
+    else runs.push([cell]);
+  }
+  return runs.flat();
 }
 
 interface Summary {
@@ -363,7 +381,7 @@ function findOwner(page: PositionedText[]): string {
   const items = page.map((i) => ({ ...i, text: normalize(i.text) }));
   const titled = items.find((i) => OWNER_TITLE.test(i.text));
   if (titled) return titled.text.replace(OWNER_TITLE, '');
-  const isLabel = /^نام (صاحب حساب|و نام خانوادگی) ?:? ?/;
+  const isLabel = /^نام (صاحب حساب|و نام خانوادگی|مشتری) ?:? ?/;
   const label = items.find((i) => isLabel.test(i.text));
   const rest = label?.text.replace(isLabel, '');
   if (rest) return rest;
@@ -397,14 +415,19 @@ function parseTable(table: Table, fileName: string): Statement {
   const headerIndex = table.findIndex(isHeader);
   const above = table.slice(0, Math.max(0, headerIndex));
   const textOf = (rows: Table) => normalize(rows.flat().join(' '));
-  if (headerIndex < 0) return buildStatement([], '', fileName, NO_SUMMARY, '');
+  if (headerIndex < 0) return buildStatement(withoutHeadings(table), '', fileName, NO_SUMMARY, '');
 
-  const header = headerColumns(table[headerIndex]);
+  let header = headerColumns(table[headerIndex]);
   const isTotal = (cells: string[]) => cells.some((c) => /^(جمع|مجموع|کل )/.test(normalize(c)));
   const rows: Cells[] = [];
   let isPastTotals = false;
   for (const cells of table.slice(headerIndex + 1)) {
-    if (!cells.some((c) => c?.trim()) || isHeader(cells)) continue;
+    if (!cells.some((c) => c?.trim())) continue;
+    if (isHeader(cells)) {
+      // Each page of a web page can be a table of its own, with other widths.
+      header = headerColumns(cells);
+      continue;
+    }
     const row = toCells(cells, header);
     // Totals and statistics under the table are not transactions that we failed to read.
     if (readDate(normalize(row.date ?? row.gregorian))) isPastTotals = false;
@@ -418,6 +441,53 @@ function parseTable(table: Table, fileName: string): Statement {
     { ...NO_SUMMARY, ownerName: ownerAbove(above) },
     textOf(table.slice(0, headerIndex + 1)),
   );
+}
+
+/**
+ * Some files have no headings at all. Then a column is what it contains: dates, times, words, and three
+ * columns of numbers where the balance moves by what came in and went out. Every row must agree.
+ */
+function withoutHeadings(table: Table): Cells[] {
+  const rows = table.filter((cells) => cells.some((c) => c?.trim()));
+  if (rows.length < 3) return [];
+  const width = Math.max(...rows.map((r) => r.length));
+  const columns = Array.from({ length: width }, (_, i) => rows.map((r) => r[i] ?? ''));
+  const all = (test: (cell: string) => boolean) =>
+    columns.flatMap((cells, i) => (cells.every((c) => test(normalize(c))) ? [i] : []));
+  const [date] = all((c) => c.length <= 10 && readDate(c) !== null);
+  const [time] = all((c) => /^\d\d:\d\d(:\d\d)?$/.test(c));
+  const numbers = all((c) => /^-?[\d,]+(\.\d+)?$/.test(c));
+  const letters = (i: number) => columns[i].join('').replace(/[^آ-ی]/g, '').length;
+  const description = columns.map((_, i) => i).reduce((a, b) => (letters(b) > letters(a) ? b : a));
+  if (date === undefined || !letters(description)) return [];
+  const value = (i: number) => columns[i].map((c) => parseNumber(c) ?? 0);
+  for (const deposit of numbers)
+    for (const withdrawal of numbers)
+      for (const balance of numbers) {
+        if (new Set([deposit, withdrawal, balance]).size < 3) continue;
+        const [ins, outs, left] = [deposit, withdrawal, balance].map(value);
+        const agrees = (step: 1 | -1) =>
+          left.every((now, i) => {
+            const before = left[i + step];
+            return before === undefined || Math.abs(now - before - ins[i] + outs[i]) < 0.01;
+          });
+        if (!ins.some(Boolean) && !outs.some(Boolean)) continue;
+        if (!agrees(1) && !agrees(-1)) continue;
+        const [document] = numbers.filter(
+          (i) =>
+            ![deposit, withdrawal, balance].includes(i) && new Set(columns[i]).size === rows.length,
+        );
+        return rows.map((r) => ({
+          date: r[date],
+          time: r[time],
+          description: r[description],
+          deposit: r[deposit],
+          withdrawal: r[withdrawal],
+          balance: r[balance],
+          document: r[document],
+        }));
+      }
+  return [];
 }
 
 function toCells(cells: string[], header: (Column | null)[]): Cells {
@@ -485,8 +555,8 @@ function buildStatement(
 ): Statement & { fits: number } {
   const rialPerUnit = /تومان/.test(fullText) && !/ریال/.test(fullText) ? 10 : 1;
   const account = ownAccount(preface);
-  const bank = bankName(account, preface) || fileName;
   const drafts = rows.map(toDraft).filter((d) => d !== null);
+  const bank = bankName(account, preface) || bankOfOwnCard(drafts) || fileName;
   const fits = checkBalances(drafts);
   const transactions = drafts.map((draft) => toTransaction(draft, rialPerUnit, bank));
   const sum = (sign: 1 | -1) =>
@@ -508,7 +578,7 @@ function buildStatement(
     account,
     ownerName,
     transactions,
-    skippedRows: rows.length - transactions.length,
+    skippedRows: rows.filter(isTransaction).length - transactions.length,
     totals,
     fits,
   };
@@ -525,6 +595,19 @@ function ownAccount(preface: string): string {
   return iban ?? number?.[1] ?? '';
 }
 
+/** Page numbers and signatures under a table have no date and no money. */
+const isTransaction = (cells: Cells) =>
+  /\d/.test(normalize(cells.date ?? cells.gregorian)) ||
+  [cells.deposit, cells.withdrawal, cells.amount, cells.balance].filter(
+    (cell) => parseNumber(cell) !== null,
+  ).length > 1;
+
+/** The last clue: the card that paid is the account holder's own. */
+function bankOfOwnCard(drafts: Draft[]): string {
+  const banks = drafts.map((d) => cardBank(payingCard(d) ?? '')).filter(Boolean);
+  return new Set(banks).size === 1 ? banks[0] : '';
+}
+
 /** A row that was read, in the units of the statement. */
 interface Draft extends Pick<Transaction, 'date' | 'time' | 'text' | 'documentNo'> {
   amount: number;
@@ -535,14 +618,16 @@ interface Draft extends Pick<Transaction, 'date' | 'time' | 'text' | 'documentNo
 
 function toDraft(cells: Cells): Draft | null {
   // A narrow column breaks a date after its separator.
-  const when = normalize(cells.date ?? cells.gregorian).replace(/(?<=\d[/-]) (?=\d)/g, '');
+  const when = normalize(cells.date ?? cells.gregorian)
+    .replace(/(?<=\d[/-]) (?=\d)/g, '')
+    .replace(/(?<=\d[/-]\d) (?=\d(?:\D|$))(?!\d:)/g, '');
   const date = readDate(when);
   if (!date) return null;
   const [title, note] = [normalize(cells.description || cells.type), normalize(cells.note)];
   // Some banks repeat the title at the start of the details.
   const words = note.startsWith(title) ? note : `${title} ${note}`;
-  const party = normalize(cells.party);
-  const text = normalize(
+  const party = joinNumber(normalize(cells.party));
+  const text = joinIban(
     party && !normalize(words).includes(party) ? `${words} بنام: ${party}` : words,
   );
   const { amount, isSignKnown } = signedAmount(cells, text);
@@ -557,6 +642,12 @@ function toDraft(cells: Cells): Draft | null {
     balance: parseNumber(cells.balance),
   };
 }
+
+const joinIban = (text: string) =>
+  normalize(text).replace(/IR ?(?:\d ?){23}\d(?!\d)/g, (iban) => iban.replaceAll(' ', ''));
+
+/** A narrow column breaks a card number or an IBAN in two. */
+const joinNumber = (text: string) => (/^(IR)?[\d ]+$/.test(text) ? text.replaceAll(' ', '') : text);
 
 function toTransaction(draft: Draft, rialPerUnit: number, bank: string): Transaction {
   const { date, time, text, documentNo } = draft;
