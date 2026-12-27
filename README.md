@@ -31,7 +31,7 @@ npm run mac
 open build/Kooshi.app
 ```
 
-On Windows, `npm run windows` in Git Bash builds the installer. It needs Node.js, the .NET SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The app runs on Windows 10 (1903) or later and uses the .NET Framework and WebView2 that come with it.
+On Windows, `npm run windows` in Git Bash builds the installer. It needs Node.js, the .NET SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The app runs on Windows 10 (1903) or later, on Intel and ARM processors, and uses the .NET Framework and WebView2 that come with it.
 
 On Linux, `npm run linux` builds a `.deb` and an `.rpm`. It needs Node.js, a C compiler, `libwebkit2gtk-4.1-dev` and `rpm`. The app runs on Ubuntu 22.04, Debian 12, Fedora or later, and uses the GTK and WebKitGTK that come with them.
 
@@ -109,7 +109,7 @@ On Android, `AppLock.java` can let the phone ask for the finger or code of its o
 
 The iPhone has no shell. `npm run site` builds the same page as plain files into `site/app`, with a service worker (`src/web/sw.js`) that puts all of them on the phone and answers every request from there. It only starts from the home screen, because Safari clears what an ordinary page saved after a week without a visit. The data is one record in IndexedDB. A new version is fetched when the app is opened online, and used the next time.
 
-Every push opens it in Safari on an iPhone simulator (`iphone/tests/app.mjs`), switches the server off, opens it again and gives it a made-up statement. Every push also builds the Windows, Linux and Android apps on GitHub, installs them, Linux on five versions of Ubuntu, Debian and Fedora, and runs `windows/tests/app.mjs`, `linux/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
+Every push opens it in Safari on an iPhone simulator (`iphone/tests/app.mjs`), switches the server off, opens it again and gives it a made-up statement. Every push also builds the Windows, Linux and Android apps on GitHub, installs them, Windows on Intel and ARM, Linux on five versions of Ubuntu, Debian and Fedora, and runs `windows/tests/app.mjs`, `linux/tests/app.mjs` and `android/tests/app.mjs`: they read made-up statements, save, restore, close and kill the app, and try to reach the internet from it.
 
 ### Staying offline
 

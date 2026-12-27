@@ -20,6 +20,13 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Windows closes a program that fails without a word, so say what went wrong first.
+        AppDomain.CurrentDomain.UnhandledException += (_, failure) =>
+        {
+            Alert.Show("کوشی به مشکل خورد و بسته می‌شه.", $"{failure.ExceptionObject}");
+            Environment.Exit(1);
+        };
+
         var folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kooshi");
         int? testPort = null;

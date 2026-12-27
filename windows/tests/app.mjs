@@ -1,5 +1,6 @@
 // Installs nothing and downloads nothing: drives a built Kooshi.exe the way a person would, on Windows.
-// Usage: node windows/tests/app.mjs path\to\Kooshi.exe folder-for-screenshots
+// Usage: node windows/tests/app.mjs path\to\Kooshi.exe folder-for-screenshots [--no-keyboard]
+// --no-keyboard is for GitHub's ARM machines, where Windows lets no program come to the front to be typed in.
 // It uses made-up statements only, and a data folder of its own with a Persian name.
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -13,7 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const [exe, shots] = process.argv.slice(2).map((path) => resolve(path));
+const [exe, shots] = process.argv.slice(2, 4).map((path) => resolve(path));
+const hasKeyboard = !process.argv.includes('--no-keyboard');
 const PORT = 9333;
 const root = mkdtempSync(join(tmpdir(), 'kooshi-'));
 const folder = join(root, 'داده‌ی تست');
@@ -155,9 +157,25 @@ const screen = (name) =>
     $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
     [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
     $i.Save('${join(shots, `${name}.png`)}')`);
+/** PowerShell that brings Kooshi, or its open dialog, to the front. Windows allows that only after a key press. */
+const front = () => `
+  $w = Add-Type -PassThru -Name Front -Namespace Test -MemberDefinition '
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr w);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte place, uint flags, IntPtr extra);'
+  $window = $w::GetLastActivePopup((Get-Process -Id ${current.app.pid}).MainWindowHandle)
+  for ($i = 0; $i -lt 20 -and $w::GetForegroundWindow() -ne $window; $i++) {
+    $w::keybd_event(0x87, 0, 0, 0); $w::keybd_event(0x87, 0, 2, 0)
+    $w::SetForegroundWindow($window) | Out-Null
+    Start-Sleep -Milliseconds 200
+  }
+  if ($w::GetForegroundWindow() -ne $window) { throw 'Another window stays in front' }
+`;
 const type = (keys) =>
   powershell(
-    `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${keys}')`,
+    `${front()}
+    Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${keys}')`,
   );
 const saved = () => JSON.parse(readFileSync(stateFile, 'utf8'));
 
@@ -232,9 +250,9 @@ const tests = {
     await current.shot('4-settings');
   },
   async 'a shortcut from the real keyboard reaches the page'() {
-    powershell(`(New-Object -ComObject WScript.Shell).AppActivate(${current.app.pid}) | Out-Null`);
     // Ctrl+1 with the places of the keys, as a keyboard sends them; SendKeys leaves those out.
-    powershell(`$keys = Add-Type -PassThru -Name Keys -Namespace Test -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte place, uint flags, IntPtr extra);'
+    powershell(`${front()}
+      $keys = Add-Type -PassThru -Name Keys -Namespace Test -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte place, uint flags, IntPtr extra);'
       $keys::keybd_event(0x11, 0x1D, 0, 0); $keys::keybd_event(0x31, 0x02, 0, 0)
       $keys::keybd_event(0x31, 0x02, 2, 0); $keys::keybd_event(0x11, 0x1D, 2, 0)`);
     await until('the report', async () => !(await current.text()).includes('کامپیوتر جدید'));
@@ -255,6 +273,7 @@ const tests = {
     );
   },
   async 'a second copy hands its file to the first and leaves'() {
+    if (!hasKeyboard) writeFileSync(join(root, 'backup.kooshi'), readFileSync(stateFile));
     const second = spawn(exe, ['--test', folder, String(PORT), join(root, 'backup.kooshi')]);
     await new Promise((done) => second.on('exit', done));
     check('one window', kooshiCount(), 1);
@@ -366,8 +385,43 @@ const tests = {
   },
 };
 
+/** Runs before the others, without the page: what a person sees when Kooshi cannot start. */
+async function saysWhatIsMissing() {
+  const env = { ...process.env, WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: join(root, 'nothing') };
+  const first = spawn(exe, ['--test', folder, String(PORT)], { env });
+  const title = () => powershell(`(Get-Process -Id ${first.pid}).MainWindowTitle`);
+  await until('a message', () => title().length > 0);
+  // Another click must bring that message forward and leave, not add a second one.
+  const second = spawn(exe, ['--test', folder, String(PORT)], { env });
+  await Promise.race([
+    new Promise((done) => second.on('exit', done)),
+    wait(10_000).then(() => Promise.reject(new Error('the second copy stayed'))),
+  ]);
+  screen('0-no-webview');
+  check('the message is still there', first.exitCode, null);
+  first.kill();
+  await wait(1000);
+}
+
 let failed = 0;
+try {
+  await saysWhatIsMissing();
+  console.log('PASS says that WebView2 is missing');
+} catch (error) {
+  failed++;
+  console.log('FAIL says that WebView2 is missing\n    ', error.message);
+  spawn('taskkill', ['/F', '/IM', 'Kooshi.exe', '/T']);
+  await wait(1500);
+}
+const needKeyboard = [
+  'a shortcut from the real keyboard reaches the page',
+  'saves a backup through the Windows dialog',
+];
 for (const [name, test] of Object.entries(tests)) {
+  if (!hasKeyboard && needKeyboard.includes(name)) {
+    console.log('SKIP', name);
+    continue;
+  }
   try {
     await test();
     if (problems.length) throw new Error(`errors on the page: ${problems.splice(0).join(' | ')}`);

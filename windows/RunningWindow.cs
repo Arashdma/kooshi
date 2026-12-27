@@ -8,6 +8,8 @@ namespace Kooshi;
 /// <summary>Brings the window that is already open to the front and gives it a file to open.</summary>
 internal static class RunningWindow
 {
+    /// <summary>What Windows calls the window of a message box.</summary>
+    private const string MessageClass = "#32770";
     private const int CopyData = 0x004A;
     private const int Restore = 9;
     private const uint AbortIfHung = 0x0002;
@@ -24,14 +26,21 @@ internal static class RunningWindow
 
     public static void Show(string file)
     {
-        var window = FindWindow(null, MainWindow.Title);
+        var window = Find();
         // The first copy may still be starting.
-        for (var i = 0; i < 50 && window == IntPtr.Zero; i++)
+        for (var i = 0; i < 50 && window == IntPtr.Zero && FindWindow(MessageClass, Alert.Caption) == IntPtr.Zero; i++)
         {
             Thread.Sleep(100);
-            window = FindWindow(null, MainWindow.Title);
+            window = Find();
         }
-        if (window == IntPtr.Zero) return;
+        if (window == IntPtr.Zero)
+        {
+            // It is asking or reporting something, perhaps behind another window.
+            var message = FindWindow(MessageClass, Alert.Caption);
+            if (message != IntPtr.Zero) SetForegroundWindow(message);
+            else Alert.Show("کوشی بازه، ولی پنجره‌اش پیدا نیست.", "کامپیوتر رو یه بار خاموش و روشن کن.");
+            return;
+        }
         if (IsIconic(window)) ShowWindow(window, Restore);
         SetForegroundWindow(window);
 
@@ -46,6 +55,8 @@ internal static class RunningWindow
             Marshal.FreeHGlobal(text);
         }
     }
+
+    private static IntPtr Find() => FindWindow(null, MainWindow.Title);
 
     /// <summary>The file in a message from <see cref="Show"/>, or null for any other message.</summary>
     public static string? ReadFile(Message message)

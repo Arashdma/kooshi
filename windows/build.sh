@@ -12,6 +12,10 @@ dotnet build windows/Kooshi.csproj -c Release -o build/windows "-p:Version=$vers
   printf '\n===== Microsoft.Web.WebView2 =====\n\n'
   cat "$HOME"/.nuget/packages/microsoft.web.webview2/*/LICENSE.txt
 } > "build/windows/Third-party licenses.txt"
+# Without the loader for its own processor, Kooshi cannot open.
+for processor in x64 x86 arm64; do
+  test -f "build/windows/runtimes/win-$processor/native/WebView2Loader.dll"
+done
 # Only needed while building.
 rm -f build/windows/*.xml build/windows/*.Wpf.dll
 MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersion=$version" 'windows\installer.iss'

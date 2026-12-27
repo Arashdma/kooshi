@@ -74,6 +74,7 @@ Name: desktop; Description: "میانبر روی دسکتاپ"
 [InstallDelete]
 ; Leaves nothing of an older version behind.
 Type: filesandordirs; Name: "{app}\runtimes"
+Type: files; Name: "{app}\WebView2Loader.dll"
 
 [Files]
 Source: "..\build\windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs

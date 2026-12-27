@@ -22,6 +22,32 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kooshi-Setup
+          path: build/Kooshi-Setup.exe
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Intel and ARM: the web view's loader is different on each.
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: Kooshi-Setup
+          path: build
       - name: Set Windows to Persian, with its own calendar
         shell: pwsh
         run: Set-Culture fa-IR
@@ -33,18 +59,15 @@ jobs:
           Get-ItemProperty 'HKCU:\Software\Classes\Kooshi.Backup\shell\open\command'
           if (!(Test-Path "$([Environment]::GetFolderPath('Programs'))\*Kooshi.lnk")) { throw 'No Start menu item' }
       - name: Use it
-        run: node windows/tests/app.mjs "$LOCALAPPDATA/Programs/Kooshi/Kooshi.exe" build/shots
+        run: node windows/tests/app.mjs "$LOCALAPPDATA/Programs/Kooshi/Kooshi.exe" build/shots ${{ matrix.os == 'windows-11-arm' && '--no-keyboard' || '' }}
       - name: See the installer, then uninstall
+        if: matrix.os == 'windows-latest'
         shell: pwsh
         run: .\windows\tests\installer.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.os }}
           path: |
             build/shots
             build/install.log
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Kooshi-Setup
-          path: build/Kooshi-Setup.exe
