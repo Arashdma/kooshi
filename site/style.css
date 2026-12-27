@@ -617,8 +617,14 @@ p {
 }
 .answers {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
   width: 100%;
+}
+/* The third answer has the line to itself, unless there is a fourth to share it with. */
+.answers button:nth-child(-n + 2),
+.answers button:last-child:nth-child(3) {
+  grid-column: 1 / -1;
 }
 .answers button {
   min-height: 52px;
